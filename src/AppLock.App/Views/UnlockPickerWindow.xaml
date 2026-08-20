@@ -1,0 +1,131 @@
+<Window x:Class="AppLock.App.Views.UnlockPickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:conv="clr-namespace:AppLock.App.Converters"
+        Title="Desbloquear aplicación"
+        Width="424" SizeToContent="Height" MaxHeight="620"
+        WindowStyle="None" ResizeMode="NoResize"
+        AllowsTransparency="True" Background="Transparent"
+        WindowStartupLocation="CenterScreen"
+        ShowInTaskbar="False" Topmost="True"
+        FontFamily="{StaticResource UiFont}">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <conv:InverseBoolToVisibilityConverter x:Key="InvBoolToVis" />
+        <conv:NotNullToVisibilityConverter x:Key="NotNullToVis" />
+    </Window.Resources>
+
+    <!-- iOS action sheet: one rounded card, no chrome.
+
+         Background, not Surface, was the original choice and it was wrong: this sheet floats over
+         the main window, whose page is painted in exactly that colour, so the card dissolved into
+         whatever was behind it and only the shadow hinted at an edge. A floating surface has to sit
+         a step above the page - hence Surface plus a hairline plus a real shadow.
+
+         The 22px margin is load-bearing: AllowsTransparency clips the drop shadow to the window
+         rectangle, so with the card flush against the edge the shadow filled the corners and the
+         radius looked square. -->
+    <Border x:Name="Card" Background="{DynamicResource SurfaceBrush}" CornerRadius="18"
+            BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="1"
+            Padding="8" Margin="22" RenderTransformOrigin="0.5,0.5"
+            MouseLeftButtonDown="Root_MouseLeftButtonDown">
+        <Border.RenderTransform>
+            <TransformGroup>
+                <ScaleTransform />
+                <TranslateTransform />
+            </TransformGroup>
+        </Border.RenderTransform>
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="34" ShadowDepth="8" Opacity="0.55" Color="#000000" />
+        </Border.Effect>
+
+        <!-- On the Border, not in Window.Triggers. A storyboard in a window's trigger collection
+             targets the window by default; SourceName only picks which element's event starts it.
+             Aimed at the window, the scale and slide had no transform to drive and did nothing. -->
+        <Border.Triggers>
+            <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                <BeginStoryboard Storyboard="{StaticResource SheetIn}" />
+            </EventTrigger>
+        </Border.Triggers>
+
+        <StackPanel>
+            <StackPanel Margin="16,14,16,12">
+                <TextBlock Text="{Binding Title}" Style="{StaticResource TitleText}"
+                           HorizontalAlignment="Center" />
+                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource CaptionText}"
+                           HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                           Margin="0,6,0,0" />
+            </StackPanel>
+
+            <!-- Empty state -->
+            <TextBlock Text="Pulse Esc para cerrar." Style="{StaticResource CaptionText}"
+                       HorizontalAlignment="Center" Margin="0,4,0,18"
+                       Visibility="{Binding HasApps, Converter={StaticResource InvBoolToVis}}" />
+
+            <Border Background="Transparent" Margin="8,0,8,8"
+                    Visibility="{Binding HasApps, Converter={StaticResource BoolToVis}}">
+                <ScrollViewer MaxHeight="330" VerticalScrollBarVisibility="Auto" Margin="4">
+                    <ListBox x:Name="AppList" ItemsSource="{Binding Apps}"
+                             Background="Transparent" BorderThickness="0"
+                             ItemContainerStyle="{StaticResource PickerRow}"
+                             HorizontalContentAlignment="Stretch"
+                             KeyboardNavigation.DirectionalNavigation="Cycle"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             MouseDoubleClick="AppList_MouseDoubleClick"
+                             PreviewMouseLeftButtonUp="AppList_PreviewMouseLeftButtonUp">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="Transparent"
+                                        AutomationProperties.Name="{Binding DisplayName}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <Grid Grid.Column="0" Width="36" Height="36" Margin="0,0,12,0">
+                                            <Ellipse Fill="{DynamicResource SurfaceHoverBrush}" />
+                                            <Image Source="{Binding Icon}" Width="26" Height="26"
+                                                   RenderOptions.BitmapScalingMode="HighQuality"
+                                                   Visibility="{Binding Icon,
+                                                               Converter={StaticResource NotNullToVis}}" />
+                                        </Grid>
+
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding DisplayName}"
+                                                       Style="{StaticResource HeadlineText}" />
+                                            <TextBlock Text="{Binding Detail}"
+                                                       Style="{StaticResource CaptionText}"
+                                                       Margin="0,1,0,0" />
+                                        </StackPanel>
+
+                                        <TextBlock Grid.Column="2" Text="&#xE72E;"
+                                                   FontFamily="Segoe MDL2 Assets" FontSize="13"
+                                                   Foreground="{DynamicResource TextBrush}"
+                                                   VerticalAlignment="Center" Margin="8,0,4,0" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </ScrollViewer>
+            </Border>
+
+            <Button Content="Desbloquear todo" Style="{StaticResource SecondaryButton}"
+                    Margin="8,0,8,8" HorizontalAlignment="Stretch"
+                    Command="{Binding UnlockAllCommand}"
+                    Visibility="{Binding CanUnlockAll, Converter={StaticResource BoolToVis}}" />
+
+            <Button Content="Cancelar" Style="{StaticResource GhostButton}"
+                    Margin="8,0,8,6" HorizontalAlignment="Stretch"
+                    Command="{Binding CancelCommand}" />
+
+            <TextBlock Style="{StaticResource CaptionText}" Foreground="{DynamicResource MutedTextBrush}"
+                       FontSize="11" HorizontalAlignment="Center" TextAlignment="Center"
+                       TextWrapping="Wrap" Margin="10,2,10,7"
+                       Text="&#x2191;&#x2193; elegir · Enter desbloquear · Esc cerrar · se cierra solo tras 3 s" />
+        </StackPanel>
+    </Border>
+</Window>

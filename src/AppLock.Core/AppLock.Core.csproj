@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <AssemblyName>AppLock.Core</AssemblyName>
+    <RootNamespace>AppLock.Core</RootNamespace>
+    <!-- WindowsForms is referenced only for System.Drawing (icon extraction) and
+         Microsoft.Win32.SystemEvents (session / power notifications). No UI lives here. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsFormsHighDpiAutoResizing>false</EnableWindowsFormsHighDpiAutoResizing>
+  </PropertyGroup>
+
+</Project>

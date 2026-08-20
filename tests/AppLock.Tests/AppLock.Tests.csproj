@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>AppLock.Tests</AssemblyName>
+    <RootNamespace>AppLock.Tests</RootNamespace>
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- UseWPF + the App reference exist so view-model rules (the overlay bubble layout, for
+         example) are covered by tests instead of only by eyeballing the running app. -->
+    <UseWPF>true</UseWPF>
+    <!-- Deliberately not xunit/NUnit: the whole solution has zero NuGet dependencies so it builds
+         and its tests run on a machine with no package feed. The runner below is ~80 lines. -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AppLock.Core\AppLock.Core.csproj" />
+    <ProjectReference Include="..\..\src\AppLock.App\AppLock.App.csproj" />
+  </ItemGroup>
+
+</Project>

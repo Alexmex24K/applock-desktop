@@ -1,0 +1,28 @@
+# Build output
+bin/
+obj/
+artifacts/
+
+# Generated at build time by build/make-icon.ps1
+src/AppLock.App/Assets/applock.ico
+
+# IDE
+.vs/
+.vscode/
+*.user
+*.suo
+
+# OS
+Thumbs.db
+desktop.ini
+
+# graphify: el grafo es regenerable y pesa ~3 MB. GRAPH_REPORT.md si merece la pena versionarlo.
+graphify-out/cache/
+graphify-out/graph.json
+graphify-out/graph.html
+graphify-out/manifest.json
+graphify-out/cost.json
+graphify-out/.graphify_*
+
+# Capturas y salidas de los bancos de prueba de interfaz
+*.png

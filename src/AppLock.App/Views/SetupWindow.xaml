@@ -1,0 +1,156 @@
+<Window x:Class="AppLock.App.Views.SetupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:AppLock.App.Controls"
+        xmlns:conv="clr-namespace:AppLock.App.Converters"
+        Title="Bienvenido a AppLock"
+        Width="620" Height="620"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BackgroundBrush}"
+        Foreground="{DynamicResource TextBrush}"
+        FontFamily="{StaticResource UiFont}"
+        WindowStyle="None" ResizeMode="NoResize"
+        Icon="pack://application:,,,/Assets/applock.ico">
+
+    <Window.Triggers>
+        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+            <BeginStoryboard Storyboard="{StaticResource WindowIn}" />
+        </EventTrigger>
+    </Window.Triggers>
+
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <conv:InverseBoolToVisibilityConverter x:Key="InvBoolToVis" />
+    </Window.Resources>
+
+    <Border Background="{DynamicResource BackgroundBrush}"
+            BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" Height="40" Background="{DynamicResource SurfaceBrush}"
+                  MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <TextBlock Text="{Binding StepIndicator}" Margin="16,0,0,0" VerticalAlignment="Center"
+                           FontSize="12" Foreground="{DynamicResource MutedTextBrush}" />
+                <Button Style="{StaticResource CloseCaptionButton}" Content="&#xE8BB;"
+                        HorizontalAlignment="Right" Command="{Binding CancelCommand}"
+                        AutomationProperties.Name="Cancelar" />
+            </Grid>
+
+            <StackPanel Grid.Row="1" Margin="40,30,40,0">
+                <Border Width="60" Height="60" CornerRadius="30" HorizontalAlignment="Center"
+                        Background="{DynamicResource SurfaceHoverBrush}">
+                    <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="26"
+                               Foreground="{DynamicResource AccentBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock Text="{Binding Title}" Style="{StaticResource TitleText}"
+                           HorizontalAlignment="Center" Margin="0,18,0,0" />
+                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource CaptionText}"
+                           HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                           Margin="0,8,0,0" />
+            </StackPanel>
+
+            <!-- ===== PIN steps ===== -->
+            <StackPanel Grid.Row="2" VerticalAlignment="Center"
+                        Visibility="{Binding IsAppsStep, Converter={StaticResource InvBoolToVis}}">
+                <controls:PinDots x:Name="Dots" DotSize="18"
+                                  Length="{Binding PinLength}"
+                                  FilledCount="{Binding FilledCount}"
+                                  IsError="{Binding MessageIsError}" />
+
+                <TextBlock Text="{Binding Message}" HorizontalAlignment="Center" Margin="0,26,0,0"
+                           FontSize="12.5" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="400"
+                           Visibility="{Binding HasMessage, Converter={StaticResource BoolToVis}}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding MessageIsError}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+
+            <!-- ===== Application picking ===== -->
+            <Grid Grid.Row="2" Margin="30,22,30,0"
+                  Visibility="{Binding IsAppsStep, Converter={StaticResource BoolToVis}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <TextBox Grid.Row="0" Style="{StaticResource SearchBox}" Margin="0,0,0,12"
+                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="Buscar aplicación" />
+
+                <TextBlock Grid.Row="1" Text="Buscando aplicaciones..." Style="{StaticResource CaptionText}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Visibility="{Binding IsLoadingApps, Converter={StaticResource BoolToVis}}" />
+
+                <TextBlock Grid.Row="1" Text="{Binding LoadError}" TextWrapping="Wrap" MaxWidth="380"
+                           TextAlignment="Center" FontSize="12.5"
+                           Foreground="{DynamicResource WarningBrush}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Visibility="{Binding HasLoadError, Converter={StaticResource BoolToVis}}" />
+
+                <ListBox Grid.Row="1" ItemsSource="{Binding CandidatesView}" Background="Transparent"
+                         BorderThickness="0" ItemContainerStyle="{StaticResource AppListBoxItem}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         HorizontalContentAlignment="Stretch"
+                         Visibility="{Binding IsLoadingApps, Converter={StaticResource InvBoolToVis}}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox Grid.Column="0" Style="{StaticResource AppCheckBox}"
+                                          IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                          VerticalAlignment="Center" Margin="0,0,12,0"
+                                          AutomationProperties.Name="Seleccionar" />
+                                <Image Grid.Column="1" Width="26" Height="26" Source="{Binding Icon}"
+                                       Margin="0,0,12,0" VerticalAlignment="Center"
+                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding DisplayName}" Style="{StaticResource BodyText}" />
+                                    <TextBlock Text="{Binding ExecutablePath}"
+                                               Style="{StaticResource CaptionText}" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+
+            <!-- ===== Footer ===== -->
+            <Border Grid.Row="3" Background="{DynamicResource SurfaceBrush}" Padding="24,14">
+                <Grid>
+                    <CheckBox Style="{StaticResource ToggleSwitch}" HorizontalAlignment="Left"
+                              IsChecked="{Binding StartWithWindows}" Margin="0"
+                              Content="Iniciar con Windows"
+                              Visibility="{Binding IsAppsStep, Converter={StaticResource BoolToVis}}" />
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Atrás" Style="{StaticResource GhostButton}"
+                                Command="{Binding BackCommand}" />
+                        <Button Content="Finalizar" Style="{StaticResource PrimaryButton}" Margin="10,0,0,0"
+                                Command="{Binding FinishCommand}"
+                                Visibility="{Binding IsAppsStep, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

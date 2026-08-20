@@ -1,0 +1,84 @@
+<Window x:Class="AppLock.App.Views.PinPromptWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:AppLock.App.Controls"
+        xmlns:conv="clr-namespace:AppLock.App.Converters"
+        Title="AppLock"
+        Width="444" SizeToContent="Height"
+        WindowStyle="None" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False" Topmost="True"
+        Background="Transparent" AllowsTransparency="True"
+        FontFamily="{StaticResource UiFont}">
+
+    <Window.Triggers>
+        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+            <BeginStoryboard Storyboard="{StaticResource WindowIn}" />
+        </EventTrigger>
+    </Window.Triggers>
+
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <conv:NotNullToVisibilityConverter x:Key="NotNullToVis" />
+    </Window.Resources>
+
+    <!-- Margin gives the drop shadow room inside the transparent window; without it the
+         shadow is clipped square and eats the rounded corners. -->
+    <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="16" Margin="22"
+            BorderThickness="0"
+            MouseLeftButtonDown="Root_MouseLeftButtonDown">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="26" ShadowDepth="6" Opacity="0.5" Color="Black" />
+        </Border.Effect>
+
+        <StackPanel Margin="30,28,30,24">
+
+            <Border Width="52" Height="52" CornerRadius="26" HorizontalAlignment="Center"
+                    Background="{DynamicResource SurfaceHoverBrush}">
+                <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="22"
+                           Foreground="{DynamicResource AccentBrush}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+
+            <TextBlock Text="Se requiere el PIN" Style="{StaticResource TitleText}" FontSize="18"
+                       HorizontalAlignment="Center" Margin="0,16,0,0" />
+
+            <TextBlock Text="{Binding Reason}" Style="{StaticResource CaptionText}"
+                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                       Margin="0,7,0,0" />
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0"
+                        Visibility="{Binding HasAppName, Converter={StaticResource BoolToVis}}">
+                <Image Width="22" Height="22" Source="{Binding AppIcon}" VerticalAlignment="Center"
+                       RenderOptions.BitmapScalingMode="HighQuality"
+                       Visibility="{Binding AppIcon, Converter={StaticResource NotNullToVis}}" />
+                <TextBlock Text="{Binding AppName}" Margin="9,0,0,0" VerticalAlignment="Center"
+                           FontSize="13.5" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextBrush}" />
+            </StackPanel>
+
+            <controls:PinDots x:Name="Dots" Margin="0,24,0,0" DotSize="15"
+                              Length="{Binding PinLength}"
+                              FilledCount="{Binding FilledCount}"
+                              IsError="{Binding HasError}" />
+
+            <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource DangerBrush}"
+                       FontSize="12" HorizontalAlignment="Center" Margin="0,16,0,0"
+                       TextAlignment="Center" TextWrapping="Wrap"
+                       Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}" />
+
+            <TextBlock Text="{Binding LockoutText}" Foreground="{DynamicResource WarningBrush}"
+                       FontSize="12" HorizontalAlignment="Center" Margin="0,16,0,0"
+                       Visibility="{Binding IsLockedOut, Converter={StaticResource BoolToVis}}" />
+
+            <TextBlock Text="Escriba los 4 dígitos. Se valida automáticamente."
+                       Style="{StaticResource CaptionText}" FontSize="11"
+                       HorizontalAlignment="Center" Margin="0,16,0,0" />
+
+            <Button Content="Cancelar" Style="{StaticResource GhostButton}"
+                    HorizontalAlignment="Center" Margin="0,10,0,0"
+                    Command="{Binding CancelCommand}" />
+        </StackPanel>
+    </Border>
+</Window>

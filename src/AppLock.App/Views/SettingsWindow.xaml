@@ -1,0 +1,344 @@
+<Window x:Class="AppLock.App.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:conv="clr-namespace:AppLock.App.Converters"
+        xmlns:controls="clr-namespace:AppLock.App.Controls"
+        Title="Configuración de AppLock"
+        Width="700" Height="640" MinWidth="620" MinHeight="520"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource BackgroundBrush}"
+        Foreground="{DynamicResource TextBrush}"
+        FontFamily="{StaticResource UiFont}"
+        WindowStyle="None" ShowInTaskbar="False">
+
+    <Window.Triggers>
+        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+            <BeginStoryboard Storyboard="{StaticResource WindowIn}" />
+        </EventTrigger>
+    </Window.Triggers>
+
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <conv:NotNullToVisibilityConverter x:Key="NotNullToVis" />
+
+        <Style x:Key="SectionHeader" TargetType="TextBlock" BasedOn="{StaticResource SectionHeaderText}" />
+
+        <Style x:Key="HintText" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+            <Setter Property="Margin" Value="0,-4,60,10" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+    </Window.Resources>
+
+    <Border Background="{DynamicResource BackgroundBrush}"
+            BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" Height="40" Background="{DynamicResource SurfaceBrush}"
+                  MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <TextBlock Text="Configuración" Margin="16,0,0,0" VerticalAlignment="Center"
+                           FontSize="13" FontWeight="SemiBold" />
+                <Button Style="{StaticResource CloseCaptionButton}" Content="&#xE8BB;"
+                        HorizontalAlignment="Right" Command="{Binding CloseCommand}"
+                        AutomationProperties.Name="Cerrar" />
+            </Grid>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="28,0,20,0">
+                <StackPanel Margin="0,0,8,24">
+
+                    <!-- ===== General ===== -->
+                    <TextBlock Text="GENERAL" Style="{StaticResource SectionHeader}" Margin="0,20,0,10" />
+                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding StartWithWindows}"
+                              Content="Iniciar AppLock automáticamente con Windows" />
+                    <TextBlock Style="{StaticResource HintText}"
+                               Text="Se registra en HKCU\...\Run. No requiere permisos de administrador." />
+                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding StartMinimized}"
+                              Content="Iniciar minimizado en la bandeja del sistema" />
+                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding ShowTrayNotifications}"
+                              Content="Mostrar notificaciones al bloquear o desbloquear" />
+
+                    <TextBlock Text="Apariencia" Style="{StaticResource CaptionText}" Margin="0,10,0,8" />
+                    <ComboBox ItemsSource="{Binding ThemeOptions}" SelectedItem="{Binding SelectedTheme}"
+                              Padding="12,9" Margin="0,0,60,4"
+                              AutomationProperties.Name="Tema">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate><TextBlock Text="{Binding Title}" /></DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Text="{Binding SelectedTheme.Description}" Style="{StaticResource HintText}" />
+
+                    <!-- ===== Automatic locking ===== -->
+                    <TextBlock Text="BLOQUEO AUTOMÁTICO" Style="{StaticResource SectionHeader}" />
+                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding LockAllOnStartup}"
+                              Content="Bloquear todo al iniciar Windows" />
+                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding ReLockOnRelaunch}"
+                              Content="Volver a bloquear si una aplicación bloqueada se reabre" />
+                    <TextBlock Style="{StaticResource HintText}"
+                               Text="Recomendado. Evita que cerrar y reabrir la aplicación sirva para saltarse el bloqueo." />
+                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding LockOnAppLaunch}"
+                              Content="Bloquear cualquier aplicación protegida en cuanto se inicia" />
+                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding LockOnSessionLock}"
+                              Content="Bloquear al bloquear la sesión de Windows (Win+L)" />
+                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding LockOnResume}"
+                              Content="Bloquear al reanudar desde suspensión" />
+                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding AutoLockOnIdle}"
+                              Content="Bloquear tras un periodo de inactividad" />
+                    <StackPanel Orientation="Horizontal" Margin="0,2,0,10"
+                                IsEnabled="{Binding AutoLockOnIdle}">
+                        <TextBlock Text="Minutos de inactividad:" Style="{StaticResource CaptionText}"
+                                   VerticalAlignment="Center" />
+                        <TextBox Style="{StaticResource SearchBox}" Width="70" Margin="12,0,0,0"
+                                 Padding="8,5" Text="{Binding IdleMinutes, UpdateSourceTrigger=LostFocus}"
+                                 AutomationProperties.Name="Minutos de inactividad" />
+                    </StackPanel>
+
+                    <!-- ===== Lock screen ===== -->
+                    <TextBlock Text="PANTALLA DE BLOQUEO" Style="{StaticResource SectionHeader}" />
+                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding ShowLockScreenOnAttempt}"
+                              Content="Mostrar la pantalla de PIN cuando alguien intente usar una app bloqueada" />
+                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding HideAppIdentityOnLockScreen}"
+                              Content="No revelar el nombre ni el icono de la aplicación bloqueada" />
+                    <CheckBox Style="{StaticResource ToggleSwitch}"
+                              IsChecked="{Binding BlockNewWindowsWhileLocked}"
+                              Content="Impedir que una app bloqueada abra ventanas nuevas" />
+                    <TextBlock Style="{StaticResource HintText}"
+                               Text="Si pulsa el icono de una aplicación bloqueada, la ventana que intente abrir se cierra en el acto en lugar de quedarse oculta esperando al desbloqueo. Sólo se cierra esa ventana: el programa sigue en marcha y lo que estuviera reproduciendo no se interrumpe. Si la aplicación se niega a cerrarla, se queda oculta como antes." />
+
+                    <CheckBox Style="{StaticResource ToggleSwitch}"
+                              IsChecked="{Binding DiscardWindowsOpenedWhileLocked}"
+                              Content="Descartar las ventanas abiertas mientras estaba bloqueada" />
+                    <TextBlock Style="{StaticResource HintText}"
+                               Text="Si pulsa el icono de una app bloqueada, el navegador abre una ventana vacía que usted nunca llega a ver. Con esta opción se cierra al desbloquear en vez de aparecer como una pestaña suelta. Sólo afecta a ventanas creadas durante el bloqueo." />
+
+                    <!-- ===== On-screen indicator ===== -->
+                    <TextBlock Text="INDICADOR EN PANTALLA" Style="{StaticResource SectionHeader}" />
+                    <TextBlock Style="{StaticResource HintText}" Margin="0,0,60,10"
+                               Text="Burbujas semitransparentes con el icono de cada aplicación bloqueada, al estilo del overlay de llamada de Discord. Sin ellas, una app oculta parece cerrada y se acaba relanzando por error." />
+
+                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding ShowLockOverlay}"
+                              Content="Mostrar el indicador" />
+
+                    <!-- Everything below only means something while the indicator is on. -->
+                    <StackPanel IsEnabled="{Binding ShowLockOverlay}" Margin="0,6,0,0">
+                        <TextBlock Text="Posición en la pantalla" Style="{StaticResource CaptionText}"
+                                   Margin="0,4,0,8" />
+                        <ComboBox ItemsSource="{Binding OverlayCornerNames}"
+                                  SelectedIndex="{Binding OverlayCornerIndex}"
+                                  HorizontalAlignment="Left" MinWidth="260"
+                                  AutomationProperties.Name="Posición del indicador" />
+                        <TextBlock Style="{StaticResource HintText}" Margin="0,6,60,10"
+                                   Text="Se ancla al área de trabajo, así que nunca queda debajo de la barra de tareas esté donde esté. No se puede arrastrar: el indicador deja pasar los clics a propósito, y una ventana que ignora el ratón tampoco se puede mover con él." />
+
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Tamaño de las burbujas"
+                                       Style="{StaticResource CaptionText}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding OverlayBubbleSizeText}"
+                                       Style="{StaticResource CaptionText}"
+                                       Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                        </Grid>
+                        <Slider Minimum="28" Maximum="72" TickFrequency="4" IsSnapToTickEnabled="True"
+                                Value="{Binding OverlayBubbleSize, Mode=TwoWay}"
+                                Margin="0,6,0,10" AutomationProperties.Name="Tamaño de las burbujas" />
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Burbujas antes de agrupar"
+                                       Style="{StaticResource CaptionText}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding OverlayMaxBubblesText}"
+                                       Style="{StaticResource CaptionText}"
+                                       Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                        </Grid>
+                        <Slider Minimum="1" Maximum="12" TickFrequency="1" IsSnapToTickEnabled="True"
+                                Value="{Binding OverlayMaxBubbles, Mode=TwoWay}"
+                                Margin="0,6,0,4" AutomationProperties.Name="Número de burbujas" />
+                        <TextBlock Style="{StaticResource HintText}"
+                                   Text="Las que no caben se resumen en una burbuja final con el número que falta; al pasar el ratón por encima se enumeran." />
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Transparencia"
+                                       Style="{StaticResource CaptionText}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding OverlayOpacityText}"
+                                       Style="{StaticResource CaptionText}"
+                                       Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                        </Grid>
+                        <Slider Minimum="0.15" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                Value="{Binding OverlayOpacity, Mode=TwoWay}"
+                                Margin="0,6,0,4" AutomationProperties.Name="Transparencia del indicador" />
+                        <TextBlock Style="{StaticResource HintText}"
+                                   Text="El mínimo es 15 %: por debajo deja de verse sobre un escritorio con contenido, y un indicador que no se ve no indica nada." />
+
+                        <Button Content="Restablecer el indicador" Style="{StaticResource GhostButton}"
+                                HorizontalAlignment="Left" Margin="0,2,0,0"
+                                Command="{Binding ResetOverlayCommand}" />
+                    </StackPanel>
+
+                    <!-- ===== Shortcut ===== -->
+                    <TextBlock Text="ATAJO DE TECLADO" Style="{StaticResource SectionHeader}" />
+                    <TextBlock Style="{StaticResource HintText}" Margin="0,0,60,10"
+                               Text="Abre la lista de aplicaciones bloqueadas para elegir cuál desbloquear. Funciona desde cualquier parte de Windows, con AppLock en la bandeja." />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <controls:HotKeyBox HotKey="{Binding UnlockHotKey, Mode=TwoWay}"
+                                            AutomationProperties.Name="Combinación de teclas" />
+                        <Button Content="Restablecer" Style="{StaticResource GhostButton}"
+                                Margin="10,0,0,0" VerticalAlignment="Center"
+                                Command="{Binding ResetHotKeyCommand}" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource HintText}"
+                               Text="Haga clic en el recuadro y pulse la combinación. AltGr cuenta como Ctrl+Alt, así que Ctrl+AltGr+. se registra como Ctrl+Alt+. — es lo mismo. Retroceso la borra." />
+
+                    <TextBlock Text="Bloquear la aplicación actual" Style="{StaticResource CaptionText}"
+                               Margin="0,10,0,8" />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <controls:HotKeyBox HotKey="{Binding LockCurrentHotKey, Mode=TwoWay}"
+                                            AutomationProperties.Name="Atajo para bloquear la app actual" />
+                        <Button Content="Restablecer" Style="{StaticResource GhostButton}"
+                                Margin="10,0,0,0" VerticalAlignment="Center"
+                                Command="{Binding ResetLockHotKeyCommand}" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource HintText}"
+                               Text="Bloquea la ventana en la que esté trabajando. Si esa aplicación no está en su lista protegida, le preguntará si desea añadirla — y sólo la añade, no la bloquea." />
+
+                    <TextBlock Text="Bloquear todo" Style="{StaticResource CaptionText}"
+                               Margin="0,10,0,8" />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <controls:HotKeyBox HotKey="{Binding LockAllHotKey, Mode=TwoWay}"
+                                            AutomationProperties.Name="Atajo para bloquear todo" />
+                        <Button Content="Restablecer" Style="{StaticResource GhostButton}"
+                                Margin="10,0,0,0" VerticalAlignment="Center"
+                                Command="{Binding ResetLockAllHotKeyCommand}" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource HintText}"
+                               Text="Oculta de una vez todas las aplicaciones protegidas que estén abiertas. No pide el PIN: bloquear nunca enseña nada, y tenerlo a mano es justo lo que hace que se use al levantarse de la mesa." />
+
+                    <TextBlock Text="Desbloquear todo" Style="{StaticResource CaptionText}"
+                               Margin="0,10,0,8" />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <controls:HotKeyBox HotKey="{Binding UnlockAllHotKey, Mode=TwoWay}"
+                                            AutomationProperties.Name="Atajo para desbloquear todo" />
+                        <Button Content="Restablecer" Style="{StaticResource GhostButton}"
+                                Margin="10,0,0,0" VerticalAlignment="Center"
+                                Command="{Binding ResetUnlockAllHotKeyCommand}" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource HintText}"
+                               Text="Saca a la vez todo lo que esté oculto. Éste sí pide el PIN: el atajo ahorra el paso por la lista, nunca la contraseña." />
+
+                    <!-- ===== Security ===== -->
+                    <TextBlock Text="SEGURIDAD" Style="{StaticResource SectionHeader}" />
+
+                    <TextBlock Text="Al intentar cerrar AppLock:" Style="{StaticResource CaptionText}"
+                               Margin="0,0,0,8" />
+                    <ComboBox ItemsSource="{Binding ExitOptions}" SelectedItem="{Binding SelectedExitOption}"
+                              Padding="8,6" Margin="0,0,60,4">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Title}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Text="{Binding SelectedExitOption.Description}" Style="{StaticResource HintText}" />
+
+                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding GuardianEnabled}"
+                              Content="Vigilante anti-cierre (reinicia AppLock si se termina el proceso)" />
+                    <TextBlock Style="{StaticResource HintText}"
+                               Text="Es un obstáculo, no una barrera: un administrador puede terminar ambos procesos. Aunque lo haga, las aplicaciones bloqueadas permanecen ocultas." />
+
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,10">
+                        <TextBlock Text="Intentos antes del bloqueo temporal:" Style="{StaticResource CaptionText}"
+                                   VerticalAlignment="Center" />
+                        <TextBox Style="{StaticResource SearchBox}" Width="60" Margin="12,0,0,0" Padding="8,5"
+                                 Text="{Binding MaxAttemptsBeforeLockout, UpdateSourceTrigger=LostFocus}"
+                                 AutomationProperties.Name="Intentos antes del bloqueo temporal" />
+                    </StackPanel>
+
+                    <!-- ===== Change PIN ===== -->
+                    <TextBlock Text="CAMBIAR PIN" Style="{StaticResource SectionHeader}" />
+                    <Grid Margin="0,0,60,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                            <TextBlock Text="PIN actual" Style="{StaticResource CaptionText}" />
+                            <PasswordBox x:Name="CurrentPinBox" MaxLength="4" Margin="0,5,0,0" Padding="8,6"
+                                         PasswordChanged="CurrentPin_Changed"
+                                         AutomationProperties.Name="PIN actual" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="4,0,4,0">
+                            <TextBlock Text="Nuevo PIN" Style="{StaticResource CaptionText}" />
+                            <PasswordBox x:Name="NewPinBox" MaxLength="4" Margin="0,5,0,0" Padding="8,6"
+                                         PasswordChanged="NewPin_Changed"
+                                         AutomationProperties.Name="Nuevo PIN" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Margin="8,0,0,0">
+                            <TextBlock Text="Confirmar" Style="{StaticResource CaptionText}" />
+                            <PasswordBox x:Name="ConfirmPinBox" MaxLength="4" Margin="0,5,0,0" Padding="8,6"
+                                         PasswordChanged="ConfirmPin_Changed"
+                                         AutomationProperties.Name="Confirmar nuevo PIN" />
+                        </StackPanel>
+                    </Grid>
+                    <Button Content="Cambiar PIN" Style="{StaticResource SecondaryButton}"
+                            HorizontalAlignment="Left" Margin="0,12,0,0"
+                            Command="{Binding ChangePinCommand}" Click="ChangePin_Click" />
+                    <TextBlock Text="{Binding PinMessage}" Margin="0,10,0,0" FontSize="12" TextWrapping="Wrap"
+                               Visibility="{Binding HasPinMessage, Converter={StaticResource BoolToVis}}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding PinMessageIsError}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <!-- ===== Advanced ===== -->
+                    <TextBlock Text="AVANZADO" Style="{StaticResource SectionHeader}" />
+                    <TextBlock Text="Estrategia de ocultación de ventanas:" Style="{StaticResource CaptionText}"
+                               Margin="0,0,0,8" />
+                    <ComboBox ItemsSource="{Binding StrategyOptions}" SelectedItem="{Binding SelectedStrategy}"
+                              Padding="8,6" Margin="0,0,60,4">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Title}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Text="{Binding SelectedStrategy.Description}" Style="{StaticResource HintText}" />
+
+                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding DisableWindowInput}"
+                              Content="Deshabilitar la entrada de las ventanas bloqueadas" />
+                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding VerboseLogging}"
+                              Content="Registro detallado (diagnóstico)" />
+                    <Button Content="Abrir carpeta de registros" Style="{StaticResource GhostButton}"
+                            HorizontalAlignment="Left" Margin="0,8,0,0"
+                            Command="{Binding OpenLogsCommand}" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}" Padding="24,14">
+                <Button Content="Cerrar" Style="{StaticResource PrimaryButton}"
+                        HorizontalAlignment="Right" Command="{Binding CloseCommand}" />
+            </Border>
+        </Grid>
+    </Border>
+</Window>

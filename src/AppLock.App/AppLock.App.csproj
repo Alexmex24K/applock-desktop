@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>AppLock</AssemblyName>
+    <RootNamespace>AppLock.App</RootNamespace>
+    <UseWPF>true</UseWPF>
+    <!-- WindowsForms is here purely for NotifyIcon: WPF has no tray API and this avoids a
+         third-party package in a security-sensitive application. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>Assets\applock.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <StartupObject></StartupObject>
+    <!-- CA1822 ("could be static") is wrong for view models: WPF's {Binding} resolves instance
+         members only, so making a bound property static silently breaks the binding. -->
+    <NoWarn>$(NoWarn);CA1822</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AppLock.Core\AppLock.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\applock.ico" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,353 @@
+<Window x:Class="AppLock.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:conv="clr-namespace:AppLock.App.Converters"
+        Title="AppLock Desktop"
+        Width="980" Height="680" MinWidth="760" MinHeight="520"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BackgroundBrush}"
+        Foreground="{DynamicResource TextBrush}"
+        FontFamily="{StaticResource UiFont}"
+        WindowStyle="None"
+        Icon="pack://application:,,,/Assets/applock.ico">
+
+    <Window.Triggers>
+        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+            <BeginStoryboard Storyboard="{StaticResource WindowIn}" />
+        </EventTrigger>
+    </Window.Triggers>
+
+
+    <WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="0" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1"
+                            CornerRadius="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
+        <!-- State colour, resolved in the view so it tracks theme changes. -->
+        <Style x:Key="StatusInk" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding StatusKind}" Value="locked">
+                    <Setter Property="Foreground" Value="{DynamicResource LockedBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusKind}" Value="safe">
+                    <Setter Property="Foreground" Value="{DynamicResource SafeBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="StatusDot" TargetType="Ellipse">
+            <Setter Property="Fill" Value="{DynamicResource MutedTextBrush}" />
+            <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+            <Setter Property="RenderTransform">
+                <Setter.Value>
+                    <ScaleTransform />
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding StatusKind}" Value="locked">
+                    <Setter Property="Fill" Value="{DynamicResource LockedBrush}" />
+                    <!-- One beat when something becomes hidden, not a heartbeat.
+                         A repeating pulse was tried and measured: it costs about 0.9 % of the
+                         machine for as long as the window is open, because a continuous animation
+                         keeps the whole window compositing. That is a poor trade for a program
+                         that sits in the tray all day, so the dot marks the change and then rests. -->
+                    <DataTrigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                 From="0.4" To="1" Duration="{StaticResource MediumDuration}"
+                                                 EasingFunction="{StaticResource EaseOutBack}" />
+                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                 From="0.4" To="1" Duration="{StaticResource MediumDuration}"
+                                                 EasingFunction="{StaticResource EaseOutBack}" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </DataTrigger.EnterActions>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusKind}" Value="safe">
+                    <Setter Property="Fill" Value="{DynamicResource SafeBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <conv:InverseBoolToVisibilityConverter x:Key="InvBoolToVis" />
+    </Window.Resources>
+
+    <Border Background="{DynamicResource BackgroundBrush}"
+            BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- ============ Title bar ============ -->
+            <Grid Grid.Row="0" Height="40" Background="{DynamicResource SurfaceBrush}"
+                  MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="14,0,0,0"
+                            VerticalAlignment="Center">
+                    <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                               Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="AppLock Desktop" Margin="10,0,0,0" FontSize="13"
+                               FontWeight="SemiBold" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextBrush}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal"
+                            WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button Style="{StaticResource CaptionButton}" Content="&#xE921;"
+                            Click="Minimize_Click" ToolTip="Minimizar"
+                            AutomationProperties.Name="Minimizar" />
+                    <Button Style="{StaticResource CaptionButton}" Content="&#xE922;"
+                            Click="Maximize_Click" ToolTip="Maximizar"
+                            AutomationProperties.Name="Maximizar" />
+                    <Button Style="{StaticResource CloseCaptionButton}" Content="&#xE8BB;"
+                            Click="Close_Click" ToolTip="Minimizar a la bandeja"
+                            AutomationProperties.Name="Cerrar" />
+                </StackPanel>
+            </Grid>
+
+            <!-- ============ Status ============ -->
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="24,22,24,0">
+                <Ellipse Width="11" Height="11" Style="{StaticResource StatusDot}"
+                         VerticalAlignment="Center" />
+                <TextBlock Text="{Binding StatusHeadline}" Margin="11,0,0,0" FontSize="17"
+                           FontWeight="SemiBold" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextBrush}" />
+            </StackPanel>
+
+            <!-- ============ Toolbar ============ -->
+            <Grid Grid.Row="2" Margin="24,18,24,14">
+                <Grid.ColumnDefinitions>
+                    <!-- The cap lives on the column, not on the field.
+                         Left-aligning the field made the Grid shrink to its widest child, which was
+                         the placeholder text; giving the field MaxWidth and stretching it made WPF
+                         centre it in the leftover space, which pushed it away from the left edge
+                         everything else on the page lines up against. Capping the column does
+                         neither: the column starts at the left margin and simply stops at 460. -->
+                    <ColumnDefinition Width="*" MaxWidth="460" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Grid Grid.Column="0" HorizontalAlignment="Stretch" Margin="0,0,16,0">
+                    <TextBox x:Name="SearchBox" Style="{StaticResource SearchBox}"
+                             Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                             Padding="34,8,10,8"
+                             HorizontalContentAlignment="Left" TextAlignment="Left"
+                             AutomationProperties.Name="Buscar aplicación" />
+                    <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                               Foreground="{DynamicResource MutedTextBrush}"
+                               Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+                    <TextBlock Text="Buscar aplicación" Margin="34,0,10,0" VerticalAlignment="Center"
+                               Foreground="{DynamicResource MutedTextBrush}" IsHitTestVisible="False"
+                               TextTrimming="CharacterEllipsis" FontSize="13">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <!-- Visible only when the field is both empty AND not being
+                                         used. Waiting for the first character left the hint sitting
+                                         under the caret while the user was already typing. -->
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding SearchText}" Value="" />
+                                            <Condition Binding="{Binding IsKeyboardFocusWithin,
+                                                       ElementName=SearchBox}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                    <DataTrigger Binding="{Binding SearchText}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button Style="{StaticResource SecondaryButton}" Command="{Binding AddAppCommand}"
+                            Content="+  Agregar aplicación" />
+                    <Button Style="{StaticResource GhostButton}" Command="{Binding BrowseCommand}"
+                            Content="Examinar..." Margin="8,0,0,0"
+                            ToolTip="Seleccionar un ejecutable manualmente" />
+                </StackPanel>
+            </Grid>
+
+            <!-- ============ Application list ============ -->
+            <Grid Grid.Row="3" Margin="24,0,24,0">
+                <Border Style="{StaticResource CardBorder}"
+                        Visibility="{Binding HasApps, Converter={StaticResource InvBoolToVis}}">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="40">
+                        <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="44"
+                                   HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource BorderBrush2}" />
+                        <TextBlock Text="Todavía no hay aplicaciones protegidas"
+                                   Style="{StaticResource TitleText}" FontSize="16" Margin="0,18,0,0"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock Text="Pulse &quot;Agregar aplicación&quot; para elegir qué proteger con su PIN."
+                                   Style="{StaticResource CaptionText}" Margin="0,8,0,0"
+                                   HorizontalAlignment="Center" TextWrapping="Wrap" MaxWidth="380"
+                                   TextAlignment="Center" />
+                    </StackPanel>
+                </Border>
+
+                <ListBox ItemsSource="{Binding AppsView}"
+                         Visibility="{Binding HasApps, Converter={StaticResource BoolToVis}}"
+                         Background="Transparent" BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ItemContainerStyle="{StaticResource AppListBoxItem}"
+                         HorizontalContentAlignment="Stretch">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,10" Padding="14,12">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <CheckBox Grid.Row="0" Grid.Column="0"
+                                              Style="{StaticResource AppCheckBox}"
+                                              IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                              VerticalAlignment="Center" Margin="0,0,12,0"
+                                              AutomationProperties.Name="Seleccionar aplicación" />
+
+                                    <Image Grid.Row="0" Grid.Column="1" Width="34" Height="34"
+                                           Source="{Binding Icon}" Margin="0,0,14,0"
+                                           VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
+
+                                    <StackPanel Grid.Row="0" Grid.Column="2" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding DisplayName}" Style="{StaticResource BodyText}"
+                                                   FontWeight="SemiBold" FontSize="14" />
+                                        <TextBlock Text="{Binding ExecutablePath}"
+                                                   Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                                        <TextBlock Text="{Binding RuntimeText}"
+                                                   Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Row="0" Grid.Column="3" Orientation="Horizontal"
+                                                VerticalAlignment="Center" Margin="12,0,14,0">
+                                        <TextBlock Text="{Binding StatusGlyph}" FontFamily="Segoe MDL2 Assets"
+                                                   FontSize="14" Style="{StaticResource StatusInk}"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding StatusText}" Margin="7,0,0,0"
+                                                   FontSize="12.5" FontWeight="SemiBold"
+                                                   Style="{StaticResource StatusInk}" VerticalAlignment="Center" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Row="0" Grid.Column="4" Orientation="Horizontal"
+                                                VerticalAlignment="Center">
+                                        <Button Content="{Binding ActionCaption}"
+                                                Style="{StaticResource SecondaryButton}"
+                                                Padding="14,7" MinWidth="106"
+                                                IsEnabled="{Binding CanToggleLock}"
+                                                Command="{Binding DataContext.ToggleLockCommand,
+                                                          RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}" />
+
+                                        <!-- A ContextMenu lives outside the visual tree, so the row
+                                             view model and the window's commands are routed through
+                                             PlacementTarget instead of RelativeSource. -->
+                                        <Button Content="&#xE712;" FontFamily="Segoe MDL2 Assets"
+                                                Style="{StaticResource GhostButton}" Margin="4,0,0,0"
+                                                Padding="9,7" ToolTip="Más acciones"
+                                                Click="MoreActions_Click"
+                                                Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                AutomationProperties.Name="Más acciones">
+                                            <Button.ContextMenu>
+                                                <ContextMenu>
+                                                    <MenuItem Header="{Binding PlacementTarget.DataContext.ProtectionCaption,
+                                                                      RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                              Command="{Binding PlacementTarget.Tag.ToggleProtectionCommand,
+                                                                        RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                              CommandParameter="{Binding PlacementTarget.DataContext,
+                                                                                 RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                                    <MenuItem Header="Abrir ubicación del archivo"
+                                                              Command="{Binding PlacementTarget.Tag.OpenLocationCommand,
+                                                                        RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                              CommandParameter="{Binding PlacementTarget.DataContext,
+                                                                                 RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                                    <Separator />
+                                                    <MenuItem Header="Quitar de la lista"
+                                                              Command="{Binding PlacementTarget.Tag.RemoveAppCommand,
+                                                                        RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                              CommandParameter="{Binding PlacementTarget.DataContext,
+                                                                                 RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                                </ContextMenu>
+                                            </Button.ContextMenu>
+                                        </Button>
+                                    </StackPanel>
+
+                                    <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="5"
+                                            Margin="0,10,0,0" Padding="10,7" CornerRadius="7"
+                                            Background="{DynamicResource SurfaceHoverBrush}"
+                                            Visibility="{Binding HasWarning, Converter={StaticResource BoolToVis}}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets"
+                                                       FontSize="12" Foreground="{DynamicResource WarningBrush}"
+                                                       VerticalAlignment="Top" Margin="0,1,8,0" />
+                                            <TextBlock Text="{Binding WarningText}" TextWrapping="Wrap"
+                                                       FontSize="12" Foreground="{DynamicResource WarningBrush}" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+
+            <!-- ============ Footer ============ -->
+            <StackPanel Grid.Row="4" Margin="24,16,24,20">
+                <Button Style="{StaticResource HeroButton}" Command="{Binding LockAllCommand}"
+                        HorizontalAlignment="Stretch">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="16"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Text="BLOQUEAR TODO" Margin="12,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <Grid Margin="0,12,0,0">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                        <Button Style="{StaticResource SecondaryButton}"
+                                Content="{Binding LockSelectedCaption}"
+                                Command="{Binding LockSelectedCommand}" />
+                        <Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0"
+                                Content="Desbloquear todo" Command="{Binding UnlockAllCommand}" />
+                    </StackPanel>
+
+                    <Button Style="{StaticResource GhostButton}" HorizontalAlignment="Right"
+                            Command="{Binding SettingsCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Text="Configuración" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

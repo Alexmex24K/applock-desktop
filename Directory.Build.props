@@ -1,0 +1,32 @@
+<Project>
+
+  <PropertyGroup>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- PlatformTarget (not Platform) keeps codegen 64-bit. Declaring <Platforms>x64</Platforms>
+         and x64 solution configurations would make MSBuild insert an extra "x64" folder level, so
+         building the .sln and building a .csproj would write to different directories - and it is
+         far too easy to then run a stale binary from the other one. -->
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <WarningsNotAsErrors>CA1416</WarningsNotAsErrors>
+    <NoWarn>$(NoWarn);CA1416;NETSDK1206;WFO0003</NoWarn>
+    <Product>AppLock Desktop</Product>
+    <Company>AppLock</Company>
+    <Version>1.0.0</Version>
+    <FileVersion>1.0.0.0</FileVersion>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <Copyright>Copyright (c) 2026</Copyright>
+    <NeutralLanguage>es</NeutralLanguage>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest-minimum</AnalysisLevel>
+    <RestorePackages>false</RestorePackages>
+  </PropertyGroup>
+
+</Project>

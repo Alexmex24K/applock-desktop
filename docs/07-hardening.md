@@ -4,7 +4,7 @@ Análisis de evasión posterior a la implementación, y qué se cambió como con
 
 El método fue recorrer cada vector de la lista del requisito 7 contra el código ya escrito y
 preguntar *"¿qué pasa exactamente si alguien hace esto?"*. Cuatro respuestas fueron insatisfactorias.
-Veintidós fallos más (H5–H26) aparecieron después, con el producto ya en uso real: tres de ellos los
+Veintitrés fallos más (H5–H27) aparecieron después, con el producto ya en uso real: tres de ellos los
 delató el propio registro de auditoría, que para eso está, y ocho los vio el usuario antes que
 ninguna prueba. Uno (H20) no se ha logrado reproducir y está documentado como tal.
 
@@ -520,6 +520,35 @@ intrusas las ventanas del propio usuario ni las que hay al arrancar con bloqueos
 **Verificación.** `--ui-relaunch` deja una aplicación corriendo, la bloquea, la vuelve a lanzar y
 comprueba tres cosas: ninguna ventana visible, **ningún proceso de más** —la prueba discriminante,
 porque "nada visible" ya era cierto antes de esto— y el proceso original intacto.
+
+### H27 — Dejar el equipo no bloqueaba nada 🟠 medio
+
+**Síntoma.** Cerrar sesión, apagar, reiniciar o suspender dejaba las aplicaciones tal como estaban.
+Había ajustes para Win+L y para la reanudación, pero nada escuchaba el momento de **irse**.
+
+**Corrección.** El monitor de sesión escucha ahora `SessionEnding` (cierre de sesión, apagado,
+reinicio) y `PowerModes.Suspend` (suspender e hibernar, que Windows no distingue aquí). El cierre de
+sesión llega además por `SessionSwitch`; se atienden los dos porque el orden entre ellos no está
+garantizado y bloquear dos veces no cuesta nada, perderlo sí.
+
+**Lo que hubo que pensar dos veces: esperar.** Estos manejadores corren con el tiempo prestado —
+Windows concede unos segundos y luego deja de preguntar. Un bloqueo *lanzado* con `_ = LockAllAsync(...)`
+cuando el proceso está a punto de congelarse deja el estado diciendo "desbloqueado", que es la
+respuesta equivocada para encontrarse al volver. Así que se espera, con un límite de 4 s; si se
+agota, queda anotado en el registro en vez de retrasar el apagado en silencio.
+
+Esperar sólo es seguro porque `LockManager` no depende del hilo de interfaz. Sí lo dependía algo en
+el camino: guardar dispara `Changed`, que reaplica los atajos, y **eso** sí necesita el hilo de
+interfaz — que durante el cierre de sesión se está desmontando. Cuatro atajos por dos segundos de
+espera se habrían comido el presupuesto entero. Mientras se abandona la máquina, la reaplicación de
+ajustes se suprime.
+
+**Verificación.** Apagar el equipo de un usuario para probarlo no es aceptable, así que `--ui-session`
+envía a AppLock el `WM_QUERYENDSESSION` que envía Windows, directo a la ventana oculta que lo
+escucha: mismo manejador, mismo camino, sin tocar la sesión. Antes: 1 ventana visible, sin bloquear.
+Después: 0 visibles, marcado como bloqueado **en disco**, y la aplicación viva.
+
+Apagado, reinicio, suspensión e hibernación reales siguen siendo pruebas manuales (bloque Q).
 
 ## 8.2 Vectores revisados que ya estaban bien
 

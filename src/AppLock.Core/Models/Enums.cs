@@ -42,6 +42,12 @@ public enum LockReason
     HotKey = 7,
     UnlockPicker = 9,
     Restored = 8,
+
+    /// <summary>The user is logging off, or the machine is shutting down or restarting.</summary>
+    SessionEnding = 10,
+
+    /// <summary>The machine is going to sleep or hibernating.</summary>
+    SystemSuspending = 11,
 }
 
 /// <summary>Whether the configured executable could be matched against the file system.</summary>

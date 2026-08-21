@@ -87,6 +87,16 @@ la que vive, el tamaño de las burbujas (28–72 px), cuántas caben antes de ag
 transparencia (15–100 %). No se arrastra con el ratón, y es a propósito: deja pasar los clics, y una
 ventana que ignora el ratón tampoco se puede mover con él.
 
+## Al dejar el equipo se bloquea todo
+
+Cerrar sesión, apagar, reiniciar, suspender o hibernar: las cuatro formas de irse bloquean todo lo
+que estuviera abierto, y el estado se escribe **antes** de que Windows se lleve el control. Al
+volver, sigue oculto.
+
+AppLock espera a que el bloqueo termine en vez de lanzarlo y confiar, porque un bloqueo a medias
+cuando el proceso se congela deja el estado diciendo "desbloqueado". La espera tiene un tope de 4
+segundos para no retrasar un apagado; si se agota, queda anotado en el registro.
+
 ## Una app bloqueada no se puede abrir
 
 Pulsar el icono de una aplicación bloqueada no consigue nada. La ventana que intente abrir se cierra

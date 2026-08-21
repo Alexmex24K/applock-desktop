@@ -41,6 +41,14 @@ public partial class App : Application
     private Thread? _activationListener;
     private volatile bool _shuttingDown;
 
+    /// <summary>
+    /// Set while the machine is being left. Locking writes to the configuration, which normally
+    /// re-applies every setting including the shortcuts - and re-registering shortcuts has to reach
+    /// the interface thread, which at logoff is being torn down. Four shortcuts times a two-second
+    /// timeout would eat the whole budget Windows gives us to write the lock down.
+    /// </summary>
+    private volatile bool _leavingMachine;
+
     /// <summary>Composition root, exposed so windows can resolve services they need late.</summary>
     public ServiceContainer? Services => _container;
 
@@ -80,6 +88,54 @@ public partial class App : Application
             Shutdown(1);
         }
     }
+
+    /// <summary>
+    /// Locks everything because the machine is being left: logged off, shut down, restarted, put to
+    /// sleep or hibernated.
+    ///
+    /// Waits for the lock to finish instead of firing it off. Every one of these events runs on
+    /// borrowed time - Windows gives a handler a few seconds and then stops asking - and a lock
+    /// that is merely *started* when the process is frozen or killed leaves the state saying
+    /// "unlocked", which is the wrong answer to come back to. The wait is bounded so a hung
+    /// application cannot hold up the shutdown; if the deadline passes, that is written down rather
+    /// than passed over in silence.
+    ///
+    /// This runs on the SystemEvents thread, never the UI thread, so blocking it blocks nothing the
+    /// user can see.
+    /// </summary>
+    private static void LockBeforeLeaving(IConfigurationService configuration,
+        ILockManager lockManager, ILogger logger, LockReason reason, string what)
+    {
+        if (!configuration.Settings.LockAllOnSessionEnd)
+            return;
+
+        var pending = configuration.Apps.Count(a => a.ProtectionEnabled && !a.IsLocked);
+        logger.Info("App", $"{what}: locking everything ({pending} still open).");
+
+        try
+        {
+            if (lockManager.LockAllAsync(reason).Wait(SessionEndLockTimeout))
+            {
+                logger.Info("App", $"{what}: everything is locked.");
+                return;
+            }
+
+            logger.Warn("App",
+                $"{what}: the lock did not finish within {SessionEndLockTimeout.TotalSeconds:F0} s. "
+                + "Applications may come back visible.");
+        }
+        catch (Exception ex)
+        {
+            logger.Error("App", $"{what}: locking failed.", ex);
+        }
+    }
+
+    /// <summary>
+    /// How long to hold up a shutdown or a suspend. Windows allows a handler roughly five seconds
+    /// before it stops waiting, so this stays under it: better an honest warning in the log than a
+    /// machine that seems to hang when the user asked it to sleep.
+    /// </summary>
+    private static readonly TimeSpan SessionEndLockTimeout = TimeSpan.FromSeconds(4);
 
     /// <summary>
     /// Hides everything on the list, from anywhere in Windows. Deliberately asymmetric with the
@@ -221,6 +277,10 @@ public partial class App : Application
             idle.Enabled = configuration.Settings.AutoLockOnIdle;
             idle.Threshold = TimeSpan.FromMinutes(Math.Clamp(configuration.Settings.IdleMinutes, 1, 600));
 
+            // On the way out, none of this matters and all of it costs time we do not have.
+            if (_leavingMachine)
+                return;
+
             // Turning the watchdog on in Settings used to do nothing until the next restart, which
             // left the user believing they were protected when they were not.
             // Re-applied on every settings change so edits take effect at once, no restart.
@@ -251,6 +311,29 @@ public partial class App : Application
         {
             if (configuration.Settings.LockOnSessionLock)
                 _ = lockManager.LockAllAsync(LockReason.SessionLocked);
+        };
+
+        // Leaving the machine, by any of the four routes Windows offers.
+        session.SessionEnding += (_, _) =>
+        {
+            _leavingMachine = true;
+            LockBeforeLeaving(configuration, lockManager, logger,
+                LockReason.SessionEnding, "session ending");
+        };
+
+        session.SystemSuspending += (_, _) =>
+        {
+            _leavingMachine = true;
+            try
+            {
+                LockBeforeLeaving(configuration, lockManager, logger,
+                    LockReason.SystemSuspending, "system suspending");
+            }
+            finally
+            {
+                // A suspend is not the end: the machine comes back and everything must work again.
+                _leavingMachine = false;
+            }
         };
 
         session.SystemResumed += (_, _) =>

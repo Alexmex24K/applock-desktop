@@ -222,6 +222,18 @@ public interface ISessionMonitor : IDisposable
 {
     event EventHandler? SessionLocked;
     event EventHandler? SystemResumed;
+
+    /// <summary>
+    /// The user is logging off, or the machine is shutting down or restarting.
+    ///
+    /// Handlers run on borrowed time - Windows waits only a few seconds before it stops asking and
+    /// starts killing - so whatever they do has to be quick and has to finish, not be started.
+    /// </summary>
+    event EventHandler? SessionEnding;
+
+    /// <summary>The machine is about to sleep or hibernate. Same brevity applies.</summary>
+    event EventHandler? SystemSuspending;
+
     void Start();
 }
 

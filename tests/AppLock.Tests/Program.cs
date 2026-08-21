@@ -17,6 +17,16 @@ public static class Program
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
 
+        var sessionProbe = Array.FindIndex(args,
+            a => string.Equals(a, "--ui-session", StringComparison.OrdinalIgnoreCase));
+        if (sessionProbe >= 0 && sessionProbe + 1 < args.Length)
+        {
+            var dir = sessionProbe + 2 < args.Length
+                ? args[sessionProbe + 2]
+                : Path.Combine(Path.GetTempPath(), "applock-session");
+            return SessionEndProbe.Run(args[sessionProbe + 1], dir);
+        }
+
         var relaunchProbe = Array.FindIndex(args,
             a => string.Equals(a, "--ui-relaunch", StringComparison.OrdinalIgnoreCase));
         if (relaunchProbe >= 0 && relaunchProbe + 1 < args.Length)
@@ -915,6 +925,54 @@ public static class Program
                 "the stubborn window is still concealed rather than left on screen");
         });
 
+        // Logging off, shutting down, restarting, sleeping: the manager sees two reasons.
+        var LeavingReasons = new[] { LockReason.SessionEnding, LockReason.SystemSuspending };
+
+        Test.Case(suite, "Leaving the machine locks everything that was open", () =>
+        {
+            // Logging off, shutting down, restarting, sleeping: four ways of walking away, one
+            // requirement. What matters is that the state says "locked" before the machine goes,
+            // because that is what the next session reads.
+            foreach (var reason in LeavingReasons)
+            {
+                var harness = new LockHarness();
+                var chrome = harness.AddApp("Chrome", @"C:\Apps\chrome.exe");
+                var vlc = harness.AddApp("VLC", @"C:\Apps\vlc.exe");
+                harness.AddProcess(100, @"C:\Apps\chrome.exe");
+                harness.AddProcess(200, @"C:\Apps\vlc.exe");
+                harness.AddWindow(0xE001, 100, "Correo");
+                harness.AddWindow(0xE002, 200, "Reproduciendo");
+
+                harness.Manager.LockAllAsync(reason).GetAwaiter().GetResult();
+
+                Assert.True(harness.Configuration.FindById(chrome.Id)!.IsLocked,
+                    $"{reason}: the first application is locked");
+                Assert.True(harness.Configuration.FindById(vlc.Id)!.IsLocked,
+                    $"{reason}: and so is the second");
+                Assert.Equal(2, harness.Concealer.ConcealCalls.Count,
+                    $"{reason}: both windows are hidden");
+                Assert.Equal(0, harness.Concealer.CloseRequests.Count,
+                    $"{reason}: and nothing is closed - the applications keep running");
+            }
+        });
+
+        Test.Case(suite, "What was locked before leaving survives to the next session", () =>
+        {
+            // The whole point: come back to a machine that is still hidden. State goes through the
+            // store, so this reloads from it rather than trusting the object in memory.
+            var store = new InMemoryStateStore();
+            var harness = new LockHarness(store);
+            var app = harness.AddApp("Chrome", @"C:\Apps\chrome.exe");
+            harness.AddProcess(100, @"C:\Apps\chrome.exe");
+            harness.AddWindow(0xE001, 100, "Correo");
+
+            harness.Manager.LockAllAsync(LockReason.SessionEnding).GetAwaiter().GetResult();
+
+            var afterReboot = new ConfigurationService(store, new NullLogger());
+            Assert.True(afterReboot.FindById(app.Id)!.IsLocked,
+                "the lock is on disk before the machine goes, not only in memory");
+        });
+
         Test.Case(suite, "Windows that predate the lock are never discarded", () =>
         {
             var harness = new LockHarness();
@@ -1422,7 +1480,8 @@ public static class Program
                 .Select(i => new ProtectedApp { DisplayName = "App" + i, IsLocked = true })
                 .ToArray();
 
-            foreach (var max in new[] { 1, 3, 5 })
+            int[] counts = [1, 3, 5];
+            foreach (var max in counts)
             {
                 var bubbles = AppLock.App.ViewModels.LockOverlayViewModel.BuildBubbles(apps, max, _ => null);
                 Assert.Equal(max + 1, bubbles.Count, $"{max} icons plus one counter");
@@ -1579,9 +1638,14 @@ public static class Program
     /// <summary>Wires a LockManager over fakes so orchestration can be tested without real windows.</summary>
     private sealed class LockHarness
     {
-        public LockHarness()
+        public LockHarness() : this(new InMemoryStateStore())
         {
-            Configuration = new ConfigurationService(new InMemoryStateStore(), new NullLogger());
+        }
+
+        /// <summary>Takes the store so a test can reload from it and see what survived.</summary>
+        public LockHarness(InMemoryStateStore store)
+        {
+            Configuration = new ConfigurationService(store, new NullLogger());
             Processes = new FakeProcessMonitor();
             Windows = new FakeWindowEnumerator();
             Concealer = new FakeConcealer();

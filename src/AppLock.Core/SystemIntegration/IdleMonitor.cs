@@ -115,6 +115,8 @@ public sealed class SessionMonitor : ISessionMonitor
 
     public event EventHandler? SessionLocked;
     public event EventHandler? SystemResumed;
+    public event EventHandler? SessionEnding;
+    public event EventHandler? SystemSuspending;
 
     public void Start()
     {
@@ -123,12 +125,22 @@ public sealed class SessionMonitor : ISessionMonitor
 
         Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;
         Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        Microsoft.Win32.SystemEvents.SessionEnding += OnSessionEnding;
         _subscribed = true;
         _logger.Info(Category, "Session monitor started.");
     }
 
     private void OnSessionSwitch(object sender, Microsoft.Win32.SessionSwitchEventArgs e)
     {
+        // Logging off arrives here as well as through SessionEnding, and which of the two comes
+        // first is not guaranteed. Both are wired; locking twice costs nothing, missing it does.
+        if (e.Reason is Microsoft.Win32.SessionSwitchReason.SessionLogoff)
+        {
+            _logger.Info(Category, "Session event: SessionLogoff.");
+            SafeRaise(SessionEnding);
+            return;
+        }
+
         if (e.Reason is not (Microsoft.Win32.SessionSwitchReason.SessionLock
             or Microsoft.Win32.SessionSwitchReason.ConsoleDisconnect
             or Microsoft.Win32.SessionSwitchReason.RemoteDisconnect))
@@ -140,8 +152,27 @@ public sealed class SessionMonitor : ISessionMonitor
         SafeRaise(SessionLocked);
     }
 
+    /// <summary>
+    /// Logging off, shutting down or restarting. Raised before Windows starts closing things, which
+    /// is the only moment left to write down that everything should come back locked.
+    /// </summary>
+    private void OnSessionEnding(object sender, Microsoft.Win32.SessionEndingEventArgs e)
+    {
+        _logger.Info(Category, $"Session ending: {e.Reason}.");
+        SafeRaise(SessionEnding);
+    }
+
     private void OnPowerModeChanged(object sender, Microsoft.Win32.PowerModeChangedEventArgs e)
     {
+        // Sleep and hibernate both arrive as Suspend; Windows does not distinguish them here, and
+        // for this purpose there is no difference - the machine is being left unattended.
+        if (e.Mode == Microsoft.Win32.PowerModes.Suspend)
+        {
+            _logger.Info(Category, "Power event: Suspend.");
+            SafeRaise(SystemSuspending);
+            return;
+        }
+
         if (e.Mode != Microsoft.Win32.PowerModes.Resume)
             return;
 
@@ -171,6 +202,7 @@ public sealed class SessionMonitor : ISessionMonitor
             return;
 
         Microsoft.Win32.SystemEvents.SessionSwitch -= OnSessionSwitch;
+        Microsoft.Win32.SystemEvents.SessionEnding -= OnSessionEnding;
         Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _subscribed = false;
     }

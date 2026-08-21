@@ -36,6 +36,16 @@ public sealed class AppSettings
 
     public bool LockOnSessionLock { get; set; } = true;
     public bool LockOnResume { get; set; } = true;
+
+    /// <summary>
+    /// Lock everything when the machine is left: logging off, shutting down, restarting, sleeping
+    /// or hibernating.
+    ///
+    /// On by default. Every one of those is the user walking away, and the state is written before
+    /// the machine goes, so whatever happens next - a resume, or someone else logging in tomorrow -
+    /// finds the applications hidden.
+    /// </summary>
+    public bool LockAllOnSessionEnd { get; set; } = true;
     public bool AutoLockOnIdle { get; set; }
     public int IdleMinutes { get; set; } = 10;
 

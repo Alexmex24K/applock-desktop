@@ -234,6 +234,12 @@ public sealed class SettingsViewModel : ViewModelBase
 
     private ICommand? _resetUnlockAllHotKey;
 
+    public bool LockAllOnSessionEnd
+    {
+        get => _configuration.Settings.LockAllOnSessionEnd;
+        set { Update(s => s.LockAllOnSessionEnd = value); Raise(); }
+    }
+
     public bool BlockNewWindowsWhileLocked
     {
         get => _configuration.Settings.BlockNewWindowsWhileLocked;

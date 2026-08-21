@@ -228,6 +228,23 @@ combinación que el servicio tiene tomada.
 
 Automatizado en `--ui-swap` para P1 y P2.
 
+### Bloque Q — Dejar el equipo
+
+| # | Escenario | Resultado esperado |
+|---|---|---|
+| Q1 | Cerrar sesión con aplicaciones protegidas abiertas | Al volver a entrar, todas figuran bloqueadas |
+| Q2 | Apagar y encender | Igual |
+| Q3 | Reiniciar | Igual |
+| Q4 | Suspender y reanudar | Al reanudar las ventanas siguen ocultas, sin parpadeo |
+| Q5 | Hibernar y reanudar | Igual |
+| Q6 | Suspender con música sonando y reanudar | Sigue sonando; la ventana sigue oculta |
+| Q7 | Con el ajuste desactivado | Nada se bloquea al salir |
+| Q8 | Mirar el registro tras suspender | Aparece "system suspending: everything is locked" |
+
+Q1 está automatizado en `--ui-session`, que envía a AppLock el `WM_QUERYENDSESSION` que manda
+Windows al cerrar sesión, sin tocar la sesión real. Del Q2 al Q6 hay que hacerlos a mano: no se
+puede apagar un equipo desde una prueba automática sin apagarlo de verdad.
+
 ### Bloque K — Temas
 
 | # | Escenario | Resultado esperado |

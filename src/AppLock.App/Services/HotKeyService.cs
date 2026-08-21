@@ -69,10 +69,36 @@ public sealed class HotKeyService : IDisposable
     /// <summary>Runs on the shortcut window's own thread, whoever is calling.</summary>
     private void OnOwningThread(Action action)
     {
+        if (_disposed)
+            return;
+
         if (_dispatcher.CheckAccess())
+        {
             action();
-        else
-            _dispatcher.Invoke(action);
+            return;
+        }
+
+        // Nothing to register once the interface is going away, and asking a dispatcher that is
+        // shutting down to run something either throws or waits for a thread that will never get
+        // to it. This matters at logoff: locking everything writes to the configuration, which
+        // re-applies the shortcuts, on a thread that is not the UI thread, while the UI thread is
+        // being torn down.
+        if (_dispatcher.HasShutdownStarted || _dispatcher.HasShutdownFinished)
+            return;
+
+        try
+        {
+            _dispatcher.Invoke(action, System.Windows.Threading.DispatcherPriority.Send,
+                System.Threading.CancellationToken.None, TimeSpan.FromSeconds(2));
+        }
+        catch (TimeoutException)
+        {
+            _logger.Warn(Category, "The interface thread did not respond; shortcuts left as they were.");
+        }
+        catch (System.Threading.Tasks.TaskCanceledException)
+        {
+            // The dispatcher shut down between the check above and the call. Nothing to do.
+        }
     }
 
     /// <summary>Raised on the UI thread when one of the shortcuts is pressed.</summary>

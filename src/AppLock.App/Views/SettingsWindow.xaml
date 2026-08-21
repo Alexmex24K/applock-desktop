@@ -87,6 +87,12 @@
                               Content="Bloquear al bloquear la sesión de Windows (Win+L)" />
                     <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding LockOnResume}"
                               Content="Bloquear al reanudar desde suspensión" />
+
+                    <CheckBox Style="{StaticResource ToggleSwitch}"
+                              IsChecked="{Binding LockAllOnSessionEnd}"
+                              Content="Bloquear todo al cerrar sesión, suspender o apagar" />
+                    <TextBlock Style="{StaticResource HintText}"
+                               Text="Cubre las cuatro formas de dejar el equipo: cerrar sesión, apagar, reiniciar y suspender o hibernar. El estado se escribe antes de que Windows se lleve el control, así que al volver todo sigue oculto. Si algo tarda más de 4 segundos en ocultarse, AppLock lo deja anotado en el registro en vez de retrasar el apagado." />
                     <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding AutoLockOnIdle}"
                               Content="Bloquear tras un periodo de inactividad" />
                     <StackPanel Orientation="Horizontal" Margin="0,2,0,10"

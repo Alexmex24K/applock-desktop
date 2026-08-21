@@ -15,7 +15,10 @@ public partial class PinPromptWindow : Window
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        Focus();
+        // Same reason as the lock screen: AppLock is a tray application, so Windows will not hand
+        // it the keyboard just because it asked. See ForegroundActivator.
+        Services.ForegroundActivator.Take(this);
+        Keyboard.Focus(this);
 
         if (DataContext is PinPadViewModel viewModel)
             viewModel.ShakeRequested += (_, _) => Dots.Shake();

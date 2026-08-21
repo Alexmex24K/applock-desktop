@@ -44,17 +44,23 @@ public partial class LockScreenWindow : Window
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        Activate();
-        Focus();
+        FocusPin();
 
         if (DataContext is PinPadViewModel viewModel)
             viewModel.ShakeRequested += (_, _) => Dots.Shake();
     }
 
+    /// <summary>
+    /// Takes the keyboard, not merely the screen.
+    ///
+    /// Activate() alone was not enough and failed without saying so: Windows refuses the foreground
+    /// to a background process, and AppLock is always the background process because it lives in
+    /// the tray. The PIN screen appeared and the keys went somewhere else, so the user had to click
+    /// it first. Typing digits at a lock screen you have to click first is not a lock screen.
+    /// </summary>
     public void FocusPin()
     {
-        Activate();
-        Focus();
+        Services.ForegroundActivator.Take(this);
         Keyboard.Focus(this);
     }
 

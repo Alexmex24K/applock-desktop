@@ -115,7 +115,8 @@ public static class IntegrationTests
                 new WindowConcealer(new NullLogger(), new RecordingAuditLog()),
                 tracker,
                 new NullLogger(),
-                new RecordingAuditLog());
+                new RecordingAuditLog(),
+                new FakeAppLauncher());
 
             try
             {

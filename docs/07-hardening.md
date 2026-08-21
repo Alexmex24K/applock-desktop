@@ -4,7 +4,7 @@ Análisis de evasión posterior a la implementación, y qué se cambió como con
 
 El método fue recorrer cada vector de la lista del requisito 7 contra el código ya escrito y
 preguntar *"¿qué pasa exactamente si alguien hace esto?"*. Cuatro respuestas fueron insatisfactorias.
-Veintitrés fallos más (H5–H27) aparecieron después, con el producto ya en uso real: tres de ellos los
+Veinticinco fallos más (H5–H29) aparecieron después, con el producto ya en uso real: tres de ellos los
 delató el propio registro de auditoría, que para eso está, y ocho los vio el usuario antes que
 ninguna prueba. Uno (H20) no se ha logrado reproducir y está documentado como tal.
 
@@ -549,6 +549,49 @@ escucha: mismo manejador, mismo camino, sin tocar la sesión. Antes: 1 ventana v
 Después: 0 visibles, marcado como bloqueado **en disco**, y la aplicación viva.
 
 Apagado, reinicio, suspensión e hibernación reales siguen siendo pruebas manuales (bloque Q).
+
+### H28 — El PIN no abría la aplicación 🔴 grave (detectado en uso real)
+
+**Síntoma.** "Cuando le doy al acceso directo para abrir una aplicación bloqueada, perfecto, no crea
+otra pestaña nueva; pero cuando introduzco el PIN esta aplicación no abre."
+
+**Causa.** Consecuencia directa de H26, y previsible en retrospectiva. Rechazar el lanzamiento
+funciona, pero si la aplicación **no estaba corriendo** no queda ninguna ventana oculta que
+restaurar: el desbloqueo devolvía a la pantalla un conjunto vacío. El usuario pagaba un PIN por
+nada.
+
+**Corrección.** Rechazar el lanzamiento era media respuesta. AppLock anota ahora que alguien
+intentaba abrir la aplicación y, si al desbloquear no hay nada que devolver, la abre. Sólo en ese
+caso: si reaparecen ventanas, el usuario ya tiene lo que pidió, y un desbloqueo ordinario nunca
+resucita algo que se cerró a propósito. La nota caduca a los 10 minutos.
+
+La aplicación recién abierta recibe **25 s** de margen antes de que "bloquear al iniciarse" pueda
+volver a esconderla. Los 3 s habituales no bastan: un navegador tarda más en pintar su primera
+ventana, y se habría ocultado justo aquello por lo que se acababa de pagar un PIN.
+
+### H29 — La pantalla del PIN no recibía el teclado 🟠 medio (detectado en uso real)
+
+**Síntoma.** "La pantalla del PIN no está seleccionada automáticamente; tengo que hacer clic sobre
+ella para poder escribir el código."
+
+**Causa.** Windows **niega el primer plano** a un proceso que no está en primer plano, para que un
+programa no pueda robar lo que alguien está tecleando. AppLock es siempre el proceso de fondo: vive
+en la bandeja. `Activate()` devolvía false y no decía nada; la ventana aparecía y las teclas se iban
+a otra parte.
+
+**Corrección.** El mecanismo documentado para esto: `AttachThreadInput` durante el instante que dura
+la llamada. Mientras dos hilos comparten cola de entrada comparten también derechos de primer plano,
+así que la llamada se permite. Es lo que hace el propio shell de Windows, no un truco contra la
+regla — y AppLock sólo lo hace en respuesta a que el usuario haya tocado una aplicación bloqueada.
+
+**Verificación de los dos.** `--ui-launch` recorre el trayecto entero sin tocar el ratón: pulsa el
+acceso directo de una aplicación bloqueada que no está corriendo, comprueba que no se abre nada, que
+aparece la pantalla del PIN, que **el teclado ya está en ella**, teclea el PIN con pulsaciones
+reales y comprueba que la aplicación aparece.
+
+Comprobado además que la prueba discrimina: revirtiendo sólo el arreglo del foco, informa
+literalmente de "el teclado está en otro sitio, el usuario tendría que hacer clic" — el síntoma que
+describió el usuario.
 
 ## 8.2 Vectores revisados que ya estaban bien
 

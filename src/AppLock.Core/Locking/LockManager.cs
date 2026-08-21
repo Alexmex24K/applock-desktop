@@ -54,12 +54,28 @@ public sealed class LockManager : ILockManager
     /// </summary>
     private const long LockSettleMs = 2_500;
 
+    /// <summary>
+    /// How long a turned-away launch counts as "they were trying to open it". Long enough to cover
+    /// hunting for the PIN, short enough that an unlock half an hour later is not treated as the
+    /// answer to a click nobody remembers making.
+    /// </summary>
+    private const long LaunchIntentMs = 10 * 60 * 1000;
+
+    /// <summary>
+    /// Grace given to an application AppLock itself starts after an unlock. The usual three seconds
+    /// are not enough: a browser can take longer than that to put its first window on screen, and
+    /// "lock protected apps as soon as they start" would then hide the very window the user just
+    /// paid a PIN to see.
+    /// </summary>
+    private const long LaunchGraceMs = 25_000;
+
     private const int PidCacheCap = 2048;
 
     private readonly IConfigurationService _configuration;
     private readonly IProcessMonitor _processes;
     private readonly IWindowEnumerator _windows;
     private readonly IWindowConcealer _concealer;
+    private readonly IAppLauncher _launcher;
     private readonly IWindowTracker _tracker;
     private readonly ILogger _logger;
     private readonly IAuditLog _audit;
@@ -85,6 +101,16 @@ public sealed class LockManager : ILockManager
     private readonly Dictionary<string, long> _unlockGraceTicks = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _lockSettledTicks = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// When a launch was last turned away, per application.
+    ///
+    /// Refusing the launch is only half an answer. The user clicked the icon because they wanted the
+    /// application; if it was not already running there is nothing left to reveal, so unlocking
+    /// would put the PIN in and produce nothing at all. This is the note that says "they were trying
+    /// to open it", so the unlock can finish the job they started.
+    /// </summary>
+    private readonly Dictionary<string, long> _launchBlockedTicks = new(StringComparer.Ordinal);
+
     private bool _started;
     private bool _disposed;
 
@@ -95,8 +121,10 @@ public sealed class LockManager : ILockManager
         IWindowConcealer concealer,
         IWindowTracker tracker,
         ILogger logger,
-        IAuditLog audit)
+        IAuditLog audit,
+        IAppLauncher launcher)
     {
+        _launcher = launcher;
         _configuration = configuration;
         _processes = processes;
         _windows = windows;
@@ -230,10 +258,13 @@ public sealed class LockManager : ILockManager
                     _unlockGraceTicks[appId] = Environment.TickCount64;
                 }
 
-                RestoreApp(appId, bringToFront: appIds.Count == 1);
+                var restored = RestoreApp(appId, bringToFront: appIds.Count == 1);
 
                 if (wasLocked)
                     _audit.Record(AuditEventType.AppUnlocked, $"{app.DisplayName} (reason={reason})", appId);
+
+                if (wasLocked && restored == 0)
+                    ReopenIfTheLaunchWasBlocked(app);
 
                 affected.Add(appId);
             }
@@ -437,17 +468,62 @@ public sealed class LockManager : ILockManager
         return concealed;
     }
 
-    private void RestoreApp(string appId, bool bringToFront)
+    /// <summary>
+    /// Starts an application whose launch AppLock refused while it was locked.
+    ///
+    /// Only when there was nothing to restore, which is the case that used to end in nothing
+    /// happening: the application was not running, the user clicked its icon, AppLock closed the
+    /// window that opened, and then the PIN revealed an application that no longer existed. If
+    /// windows came back, the user has what they asked for and nothing needs starting.
+    /// </summary>
+    private void ReopenIfTheLaunchWasBlocked(ProtectedApp app)
+    {
+        lock (_gate)
+        {
+            if (!_launchBlockedTicks.TryGetValue(app.Id, out var blockedAt))
+                return;
+
+            _launchBlockedTicks.Remove(app.Id);
+
+            if (Environment.TickCount64 - blockedAt > LaunchIntentMs)
+                return;
+
+            // The application gets room to put its first window up without "lock on launch"
+            // grabbing it back.
+            _unlockGraceTicks[app.Id] = Environment.TickCount64 + LaunchGraceMs - UnlockGraceMs;
+        }
+
+        if (_processes.FindProcesses(app.Identity).Count > 0)
+        {
+            // Still running after all - it had windows we could not see rather than none at all.
+            _logger.Info(Category, $"'{app.DisplayName}' is already running; not starting a second copy.");
+            return;
+        }
+
+        if (!_launcher.Launch(app.ExecutablePath))
+        {
+            _logger.Warn(Category,
+                $"'{app.DisplayName}' was unlocked after a blocked launch, but could not be started.");
+            return;
+        }
+
+        _audit.Record(AuditEventType.AppUnlocked,
+            $"{app.DisplayName} reopened after the PIN (its launch had been blocked)", app.Id);
+    }
+
+    /// <returns>How many windows were actually put back on screen.</returns>
+    private int RestoreApp(string appId, bool bringToFront)
     {
         ConcealedWindow[] records;
         lock (_gate)
         {
             if (!_concealed.Remove(appId, out var map))
-                return;
+                return 0;
             records = map.Values.ToArray();
         }
 
         var discardStrays = _configuration.Settings.DiscardWindowsOpenedWhileLocked;
+        var restored = 0;
 
         // Restore the largest window last so it ends up on top for the user.
         foreach (var record in records.OrderBy(r => (long)r.OriginalWidth * r.OriginalHeight))
@@ -459,7 +535,13 @@ public sealed class LockManager : ILockManager
                 _concealer.Restore(record, bringToFront && !record.CreatedWhileLocked);
 
                 if (!discardStrays || !record.CreatedWhileLocked)
+                {
+                    // Only windows that stay on screen count as restored. The ones born under lock
+                    // are about to be closed again, so they must not make an application look like
+                    // it came back when nothing did.
+                    restored++;
                     continue;
+                }
 
                 if (_concealer.RequestClose(record.Handle))
                 {
@@ -472,6 +554,8 @@ public sealed class LockManager : ILockManager
                 _logger.Error(Category, $"Failed to restore a window of app {appId}.", ex);
             }
         }
+
+        return restored;
     }
 
     // --- event handlers -----------------------------------------------------
@@ -597,6 +681,9 @@ public sealed class LockManager : ILockManager
                 if (_concealed.TryGetValue(appId, out var map))
                     map.Remove(handle);
             }
+
+            lock (_gate)
+                _launchBlockedTicks[appId] = Environment.TickCount64;
 
             PersistRecords(appId);
             _audit.Record(AuditEventType.WindowDiscarded, $"blocked while locked: {title}", appId);

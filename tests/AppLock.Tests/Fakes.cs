@@ -56,6 +56,9 @@ public sealed class FakeProcessMonitor : IProcessMonitor
 
     public void Add(ProcessInfo process) => _processes.Add(Canonicalised(process));
 
+    /// <summary>The process went away - the usual end of a single-window application.</summary>
+    public void Remove(int processId) => _processes.RemoveAll(p => p.ProcessId == processId);
+
     /// <summary>The real monitor fills CanonicalPath when it builds a snapshot; mirror that here.</summary>
     private static ProcessInfo Canonicalised(ProcessInfo process) =>
         process.CanonicalPath.Length > 0
@@ -213,4 +216,22 @@ public sealed class FakeWindowTracker : IWindowTracker
             Handle = handle,
             Kind = kind,
         });
+}
+
+/// <summary>Records what would have been started, and starts nothing.</summary>
+public sealed class FakeAppLauncher : IAppLauncher
+{
+    public List<string> Started { get; } = new();
+
+    /// <summary>Set to make every launch fail, the way a cancelled elevation prompt does.</summary>
+    public bool Refuse { get; set; }
+
+    public bool Launch(string executablePath)
+    {
+        if (Refuse)
+            return false;
+
+        Started.Add(executablePath);
+        return true;
+    }
 }

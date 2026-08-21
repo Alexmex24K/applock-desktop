@@ -218,6 +218,17 @@ public interface IIdleMonitor : IDisposable
     void Start();
 }
 
+/// <summary>
+/// Starts an application. A seam rather than a call to Process.Start, because "does unlocking
+/// reopen what the user was trying to open?" is a question worth answering in a test, and a test
+/// that really launched programs would be a test nobody dares run.
+/// </summary>
+public interface IAppLauncher
+{
+    /// <summary>Starts <paramref name="executablePath"/>. False if it could not be started.</summary>
+    bool Launch(string executablePath);
+}
+
 public interface ISessionMonitor : IDisposable
 {
     event EventHandler? SessionLocked;

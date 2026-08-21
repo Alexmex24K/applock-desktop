@@ -62,9 +62,11 @@ public static class Bootstrapper
             sp.GetRequired<IWindowConcealer>(),
             sp.GetRequired<IWindowTracker>(),
             sp.GetRequired<ILogger>(),
-            sp.GetRequired<IAuditLog>()));
+            sp.GetRequired<IAuditLog>(),
+            sp.GetRequired<IAppLauncher>()));
 
         // --- system integration ----------------------------------------------
+        container.AddSingleton<IAppLauncher>(sp => new ShellAppLauncher(sp.GetRequired<ILogger>()));
         container.AddSingleton<IStartupManager>(sp => new StartupManager(sp.GetRequired<ILogger>()));
         container.AddSingleton<IIdleMonitor>(sp => new IdleMonitor(sp.GetRequired<ILogger>()));
         container.AddSingleton<ISessionMonitor>(sp => new SessionMonitor(sp.GetRequired<ILogger>()));

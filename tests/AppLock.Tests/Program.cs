@@ -17,6 +17,16 @@ public static class Program
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
 
+        var launchProbe = Array.FindIndex(args,
+            a => string.Equals(a, "--ui-launch", StringComparison.OrdinalIgnoreCase));
+        if (launchProbe >= 0 && launchProbe + 1 < args.Length)
+        {
+            var dir = launchProbe + 2 < args.Length
+                ? args[launchProbe + 2]
+                : Path.Combine(Path.GetTempPath(), "applock-launch");
+            return LaunchFlowProbe.Run(args[launchProbe + 1], dir);
+        }
+
         var sessionProbe = Array.FindIndex(args,
             a => string.Equals(a, "--ui-session", StringComparison.OrdinalIgnoreCase));
         if (sessionProbe >= 0 && sessionProbe + 1 < args.Length)
@@ -570,7 +580,7 @@ public static class Program
 
             var firstConcealer = new FakeConcealer();
             var first = new LockManager(configuration, processes, windows, firstConcealer,
-                new FakeWindowTracker(), new NullLogger(), new RecordingAuditLog());
+                new FakeWindowTracker(), new NullLogger(), new RecordingAuditLog(), new FakeAppLauncher());
             first.Start();
             first.LockAsync(new[] { app.Id }, LockReason.Manual).GetAwaiter().GetResult();
 
@@ -594,7 +604,8 @@ public static class Program
             using var second = new LockManager(
                 new ConfigurationService(store, new NullLogger()),
                 processes, windows, secondConcealer,
-                new FakeWindowTracker(), new NullLogger(), new RecordingAuditLog());
+                new FakeWindowTracker(), new NullLogger(), new RecordingAuditLog(),
+                new FakeAppLauncher());
             second.Start();
 
             var restored = configuration.FindById(app.Id)!;
@@ -627,7 +638,7 @@ public static class Program
             var concealer = new FakeConcealer();
 
             using var manager = new LockManager(configuration, processes, windows, concealer,
-                new FakeWindowTracker(), new NullLogger(), new RecordingAuditLog());
+                new FakeWindowTracker(), new NullLogger(), new RecordingAuditLog(), new FakeAppLauncher());
             manager.Start();
             manager.UnlockAsync(new[] { app.Id }, LockReason.Manual).GetAwaiter().GetResult();
 
@@ -883,6 +894,76 @@ public static class Program
                 "only the real window comes back; the turned-away one is already gone");
             Assert.Equal(1, harness.Concealer.CloseRequests.Count,
                 "and it is not asked to close a second time at unlock");
+        });
+
+        Test.Case(suite, "Unlocking reopens an application whose launch was refused", () =>
+        {
+            // The case the user hit: the application was NOT running, they clicked its icon,
+            // AppLock closed the window that opened, and then the PIN revealed nothing at all -
+            // there was nothing left to reveal. Unlocking has to finish what the click started.
+            var harness = new LockHarness();
+            var app = harness.AddApp("Bloc", @"C:\Windows\System32
+otepad.exe");
+            harness.Manager.LockAsync(new[] { app.Id }, LockReason.Manual).GetAwaiter().GetResult();
+
+            // It starts, shows a window, and the window is turned away.
+            harness.AddProcess(100, @"C:\Windows\System32
+otepad.exe");
+            harness.AddWindow(0xD001, 100, "Sin titulo");
+            harness.Tracker.Raise(new IntPtr(0xD001), WindowEventKind.Created);
+
+            // Waiting for the audit entry, not for the close request: the request is only the
+            // first step, and the note that a launch was blocked is written once the window has
+            // actually gone. Unlocking before that would be racing the very thing under test.
+            Assert.True(Wait(() => harness.Audit.CountOf(AuditEventType.WindowDiscarded) == 1, 4000),
+                "the launch is refused");
+
+            // ...and with it the process, exactly as a single-window application would.
+            harness.RemoveProcess(100);
+
+            var before = harness.Launcher.Started.Count;
+            harness.Manager.UnlockAsync(new[] { app.Id }, LockReason.Manual).GetAwaiter().GetResult();
+
+            Assert.Equal(before + 1, harness.Launcher.Started.Count,
+                "the PIN opens the application the user was trying to open");
+            Assert.Equal(@"C:\Windows\System32
+otepad.exe", harness.Launcher.Started[^1],
+                "and it is that application, started from its own executable");
+        });
+
+        Test.Case(suite, "Unlocking does not start a second copy of something already running", () =>
+        {
+            // If windows came back, the user already has what they asked for. Starting another copy
+            // of a browser on top of the one that just reappeared would be its own bug.
+            var harness = new LockHarness();
+            var app = harness.AddApp("Chrome", @"C:\Apps\chrome.exe");
+            harness.AddProcess(100, @"C:\Apps\chrome.exe");
+            harness.AddWindow(0xD101, 100, "Correo");
+            harness.Manager.LockAsync(new[] { app.Id }, LockReason.Manual).GetAwaiter().GetResult();
+
+            harness.AddWindow(0xD102, 100, "Nueva pestana");
+            harness.Tracker.Raise(new IntPtr(0xD102), WindowEventKind.Created);
+            Assert.True(Wait(() => harness.Audit.CountOf(AuditEventType.WindowDiscarded) == 1, 4000),
+                "refused");
+
+            harness.Manager.UnlockAsync(new[] { app.Id }, LockReason.Manual).GetAwaiter().GetResult();
+
+            Assert.Equal(0, harness.Launcher.Started.Count,
+                "the real window came back, so there is nothing to start");
+        });
+
+        Test.Case(suite, "An ordinary unlock never starts anything", () =>
+        {
+            // No blocked launch, no reopening. Unlocking from the tray or the chooser must not
+            // resurrect an application the user closed themselves.
+            var harness = new LockHarness();
+            var app = harness.AddApp("Bloc", @"C:\Windows\System32
+otepad.exe");
+            harness.Manager.LockAsync(new[] { app.Id }, LockReason.Manual).GetAwaiter().GetResult();
+            harness.Manager.UnlockAsync(new[] { app.Id }, LockReason.Manual).GetAwaiter().GetResult();
+
+            Assert.Equal(0, harness.Launcher.Started.Count,
+                "unlocking is not the same as launching");
         });
 
         Test.Case(suite, "The process is never touched, only the window", () =>
@@ -1651,9 +1732,10 @@ public static class Program
             Concealer = new FakeConcealer();
             Tracker = new FakeWindowTracker();
             Audit = new RecordingAuditLog();
+            Launcher = new FakeAppLauncher();
 
             Manager = new LockManager(Configuration, Processes, Windows, Concealer, Tracker,
-                new NullLogger(), Audit);
+                new NullLogger(), Audit, Launcher);
             Manager.Start();
         }
 
@@ -1663,6 +1745,7 @@ public static class Program
         public FakeConcealer Concealer { get; }
         public FakeWindowTracker Tracker { get; }
         public RecordingAuditLog Audit { get; }
+        public FakeAppLauncher Launcher { get; }
         public LockManager Manager { get; }
 
         public ProtectedApp AddApp(string name, string path)
@@ -1674,6 +1757,8 @@ public static class Program
 
         public void AddProcess(int pid, string path) =>
             Processes.Add(new ProcessInfo { ProcessId = pid, ExecutablePath = path });
+
+        public void RemoveProcess(int pid) => Processes.Remove(pid);
 
         public void AddWindow(int handle, int pid, string title) =>
             Windows.Add(new WindowInfo

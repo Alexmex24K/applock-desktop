@@ -5,6 +5,40 @@ Versionado [semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.0.2] — 2026-08-21
+
+### Corregido
+
+- **El PIN no abría la aplicación cuando ésta no estaba en marcha.** Al pulsar el acceso directo de
+  una aplicación bloqueada, AppLock rechazaba el lanzamiento —correcto— pero si la aplicación no
+  estaba corriendo no quedaba **nada que restaurar**, así que el PIN desbloqueaba la nada y no
+  ocurría nada visible.
+
+  Rechazar el lanzamiento era sólo media respuesta. Ahora AppLock anota que el usuario intentaba
+  abrirla y, si al desbloquear no hay ninguna ventana que devolver, **la abre él**. Sólo en ese caso:
+  si las ventanas reaparecen, el usuario ya tiene lo que pidió, y un desbloqueo normal desde la
+  bandeja o desde la lista nunca resucita algo que se cerró a propósito.
+
+  La aplicación recién abierta recibe 25 segundos de margen antes de que «bloquear al iniciarse»
+  pueda volver a esconderla: un navegador tarda más de tres segundos en pintar su primera ventana, y
+  se habría ocultado justo la ventana por la que se acababa de pagar un PIN.
+
+- **La pantalla del PIN no recibía el teclado.** Había que hacer clic sobre ella antes de poder
+  escribir el código. Windows niega el primer plano a un proceso que no está en primer plano, y
+  AppLock siempre lo está —vive en la bandeja—, así que `Activate()` fallaba **en silencio**: la
+  ventana aparecía y las teclas se iban a otra parte. Una pantalla de bloqueo en la que hay que
+  hacer clic antes de teclear no es una pantalla de bloqueo.
+
+  Resuelto con el mecanismo documentado para esto (`AttachThreadInput` durante el instante que dura
+  la llamada), el mismo que usa el propio shell de Windows. Afecta también al diálogo del PIN.
+
+### Interno
+
+- `IAppLauncher`, para que «¿el desbloqueo reabre lo que el usuario intentaba abrir?» sea una
+  pregunta que se pueda responder en una prueba sin lanzar programas de verdad.
+
+---
+
 ## [1.0.1] — 2026-08-21
 
 ### Añadido

@@ -99,7 +99,13 @@ Source: "{#RepoRoot}\README.md";       DestDir: "{app}"; Flags: ignoreversion sk
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"
-Name: "{group}\Documentación"; Filename: "{app}\docs"
+
+; createonlyiffileexists, y no por elegancia: esto apunta a una *carpeta*, y si no está ahí en ese
+; instante -documentación omitida, o un menú Inicio redirigido a una ubicación de red que no
+; responde- Inno aborta la instalación entera con "no se puede encontrar la ruta especificada".
+; Un acceso directo a la documentación no vale una instalación fallida.
+Name: "{group}\Documentación"; Filename: "{app}\docs"; Flags: createonlyiffileexists
+
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
 
 [Registry]

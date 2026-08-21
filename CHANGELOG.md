@@ -1,0 +1,86 @@
+# Registro de cambios
+
+Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
+Versionado [semántico](https://semver.org/lang/es/).
+
+---
+
+## [1.0.1] — 2026-08-21
+
+### Añadido
+
+- **Bloqueo al dejar el equipo.** Cerrar sesión, apagar, reiniciar, suspender e hibernar bloquean
+  todo lo que esté abierto. Antes había ajustes para Win+L y para la reanudación, pero nada
+  escuchaba el momento de *irse*, que es justo cuando importa. El estado se escribe antes de que
+  Windows se lleve el control, así que al volver todo sigue oculto.
+
+  Se controla con *Configuración → Bloqueo automático → «Bloquear todo al cerrar sesión, suspender o
+  apagar»*, activado por defecto.
+
+  AppLock **espera** a que el bloqueo termine en vez de lanzarlo y confiar: un bloqueo a medias
+  cuando el proceso se congela deja el estado diciendo «desbloqueado», que es la respuesta
+  equivocada para encontrarse al volver. La espera tiene un tope de 4 s para no retrasar un apagado;
+  si se agota, queda anotado en el registro en vez de pasar en silencio.
+
+- **`docs/08-despliegue.md`**, con los modificadores de instalación desatendida, los códigos de
+  salida, la desinstalación silenciosa y una comprobación de cinco puntos para hacer en cada equipo.
+
+### Corregido
+
+- **El instalador fallaba en otros equipos con «no se puede encontrar la ruta especificada».**
+  Creaba un acceso directo del menú Inicio apuntando a la *carpeta* `docs`. Un acceso directo a un
+  directorio falla si la ruta no está disponible en ese instante —documentación omitida, o un menú
+  Inicio redirigido a una ubicación de red que no responde— y en Inno Setup ese fallo **aborta la
+  instalación entera**. Ahora el icono se omite si no puede crearse y la instalación continúa: un
+  acceso directo a la documentación no vale una instalación fallida.
+
+- **`/ALLUSERS` se ignoraba en silencio.** El instalador aceptaba cambiar de ámbito sólo por
+  diálogo, no por línea de comandos, que es justo lo que hace falta para repartirlo por varios
+  equipos.
+
+### Nota sobre la 1.0.0
+
+El instalador publicado como 1.0.0 se reemplazó dos veces mientras se corregían estos fallos, de
+modo que pueden circular tres archivos distintos con el mismo número. A partir de aquí cada
+corrección lleva su propio número y las publicaciones no se tocan.
+
+Si tiene un `AppLock-1.0.0-setup.exe`, sustitúyalo por el 1.0.1 sin más: se instala encima y
+conserva el PIN y la lista de aplicaciones.
+
+---
+
+## [1.0.0] — 2026-08-20
+
+Primera versión.
+
+Oculta las ventanas de las aplicaciones elegidas detrás de un PIN de cuatro dígitos **sin tocar sus
+procesos**, de modo que lo que estuvieran reproduciendo sigue sonando mientras están fuera de la
+vista.
+
+### Lo que trae
+
+- Bloqueo y desbloqueo por PIN, manual o automático: al arrancar, al iniciarse la aplicación
+  protegida, por inactividad, al bloquear la sesión de Windows o al reanudar.
+- Cuatro atajos globales configurables: elegir qué desbloquear, bloquear la aplicación actual,
+  bloquear todo y desbloquear todo. Bloquear no pide PIN; desbloquear siempre.
+- Una aplicación bloqueada no puede abrir ventanas nuevas: pulsar su icono no consigue nada, y sólo
+  se cierra esa ventana — el proceso no se toca.
+- Indicador en pantalla al estilo del overlay de llamada de Discord, con esquina, tamaño, número de
+  burbujas y transparencia configurables.
+- Tema claro, oscuro y «seguir a Windows», con el contraste medido y comprobado en cada compilación.
+- Vigilante que relanza AppLock si alguien lo mata, y protección de salida por PIN.
+- Registro y auditoría en `%LOCALAPPDATA%\AppLock\logs`.
+
+### Cómo está construido
+
+WPF sobre .NET 9, x64, autocontenido y **sin una sola dependencia de NuGet**: reproducible sin red y
+con la menor superficie de suministro posible para un programa de seguridad.
+
+PIN con PBKDF2-HMAC-SHA256 a 210.000 iteraciones sobre DPAPI, con bloqueo exponencial persistido
+entre reinicios. A prueba de fallos por diseño: si AppLock muere, lo oculto sigue oculto.
+
+### Lo que no hace
+
+AppLock detiene a alguien que se sienta ante un ordenador desatendido. **No** detiene a alguien con
+conocimientos y tiempo. El detalle honesto de lo que se puede evadir y por qué está en
+`docs/05-seguridad-limitaciones.md`.

@@ -141,7 +141,7 @@ otro equipo no permite ni empezar a probar candidatos. Además hay bloqueo tempo
 
 ## Instalación
 
-Descargue `AppLock-1.0.0-setup.exe` (60 MB), ejecútelo — **no pide permisos de administrador**, se
+Descargue `AppLock-1.0.1-setup.exe` (60 MB), ejecútelo — **no pide permisos de administrador**, se
 instala en `%LOCALAPPDATA%\Programs\AppLock` — y siga el asistente: crear PIN → confirmarlo →
 elegir aplicaciones. Listo.
 

@@ -17,6 +17,15 @@ public static class Program
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
 
+        var killProbe = Array.FindIndex(args,
+            a => string.Equals(a, "--ui-kill", StringComparison.OrdinalIgnoreCase));
+        if (killProbe >= 0 && killProbe + 1 < args.Length)
+        {
+            var guardian = args.Any(a => string.Equals(a, "--guardian", StringComparison.OrdinalIgnoreCase));
+            var tree = args.Any(a => string.Equals(a, "--tree", StringComparison.OrdinalIgnoreCase));
+            return KillProbe.Run(args[killProbe + 1], guardian, tree);
+        }
+
         var launchProbe = Array.FindIndex(args,
             a => string.Equals(a, "--ui-launch", StringComparison.OrdinalIgnoreCase));
         if (launchProbe >= 0 && launchProbe + 1 < args.Length)

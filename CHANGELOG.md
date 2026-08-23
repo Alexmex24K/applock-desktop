@@ -5,6 +5,31 @@ Versionado [semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.0.3] — 2026-08-21
+
+### Corregido
+
+- **«Finalizar tarea» en el administrador de tareas desactivaba la protección por completo.** El
+  vigilante era un proceso *hijo* de AppLock, y «Finalizar tarea» termina el árbol entero: el guardia
+  moría en el mismo clic que aquello que guardaba. AppLock no volvía, nada re-ocultaba nada, y la
+  ventana protegida se podía recuperar.
+
+  Medido, no supuesto: matando el árbol, la ventana volvía a pantalla y ahí se quedaba.
+
+  El vigilante se crea ahora **fuera del árbol de AppLock**, colgado del propio explorador de
+  Windows, con el atributo de `CreateProcess` que existe precisamente para esto. Quien recorra los
+  descendientes de AppLock ya no lo encuentra, así que sobrevive al clic y devuelve AppLock. En la
+  prueba, la ventana no llegó a estar visible ni una décima de segundo.
+
+  Sigue siendo un proceso normal y visible llamado `AppLock.exe`: quien quiera puede terminarlo
+  también. Eso no es un descuido, es lo que dice el modelo de amenazas — AppLock detiene a quien se
+  sienta ante un ordenador desatendido, no a quien sabe lo que hace y tiene tiempo.
+
+  Verificado además en el otro sentido: al salir con orden desde la bandeja no queda ningún proceso
+  colgado. Un vigilante que sobrevive a su padre tiene que saber también cuándo parar.
+
+---
+
 ## [1.0.2] — 2026-08-21
 
 ### Corregido

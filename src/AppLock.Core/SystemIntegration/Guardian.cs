@@ -69,10 +69,41 @@ public sealed class Guardian : IDisposable
 
     public Guardian(ILogger logger) => _logger = logger;
 
+    /// <summary>The watchdog's process id. It is no longer a child, so Process is not enough.</summary>
+    private int _childId;
+
+    /// <summary>
+    /// Whether the watchdog we started is still running. Asked by process id rather than through a
+    /// Process object, because a detached watchdog is not ours to hold a handle to.
+    /// </summary>
+    private bool IsWatchdogAlive()
+    {
+        if (_child is { HasExited: false })
+            return true;
+
+        if (_childId <= 0)
+            return false;
+
+        try
+        {
+            using var watchdog = Process.GetProcessById(_childId);
+            return !watchdog.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            // No process with that id: it is gone.
+            return false;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Spawns the watchdog child. Safe to call when one is already running.</summary>
     public void Start()
     {
-        if (_disposed || _child is { HasExited: false })
+        if (_disposed || IsWatchdogAlive())
             return;
 
         try
@@ -82,6 +113,28 @@ public sealed class Guardian : IDisposable
             _cleanExit = new CleanExitSignal(CleanExitEventName);
             _cleanExit.Reset();
 
+            var arguments =
+                $"{GuardianArgument} {Environment.ProcessId.ToString(CultureInfo.InvariantCulture)}";
+
+            // Parented to the shell rather than to AppLock. As an ordinary child it died in the
+            // same click as its parent - "End task" ends the tree - so the watchdog guarded against
+            // nothing in the one case it exists for. Measured; see docs/07-hardening.md H30.
+            var shell = DetachedProcess.FindShellProcessId();
+            if (shell > 0)
+            {
+                var detached = DetachedProcess.Start(
+                    AppPaths.ExecutablePath, arguments, shell, _logger);
+
+                if (detached > 0)
+                {
+                    _childId = detached;
+                    _child = null;
+                    return;
+                }
+            }
+
+            // Falling back to a plain child is worse but not nothing: it still covers a crash, and
+            // an application that quietly gives up protecting itself would be worse still.
             var startInfo = new ProcessStartInfo
             {
                 FileName = AppPaths.ExecutablePath,
@@ -92,7 +145,10 @@ public sealed class Guardian : IDisposable
             startInfo.ArgumentList.Add(Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
 
             _child = Process.Start(startInfo);
-            _logger.Info(Category, $"Watchdog started (pid {_child?.Id}).");
+            _childId = _child?.Id ?? 0;
+            _logger.Warn(Category,
+                $"Watchdog started as an ordinary child (pid {_childId}); ending the task tree will "
+                + "take it down too.");
         }
         catch (System.ComponentModel.Win32Exception ex)
         {

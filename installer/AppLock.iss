@@ -24,7 +24,7 @@
 
 #define AppName        "AppLock Desktop"
 #define AppShortName   "AppLock"
-#define AppVersion     "1.0.2"
+#define AppVersion     "1.0.3"
 #define AppPublisher   "AppLock"
 #define AppExeName     "AppLock.exe"
 

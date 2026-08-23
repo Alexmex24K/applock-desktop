@@ -4,7 +4,7 @@ Análisis de evasión posterior a la implementación, y qué se cambió como con
 
 El método fue recorrer cada vector de la lista del requisito 7 contra el código ya escrito y
 preguntar *"¿qué pasa exactamente si alguien hace esto?"*. Cuatro respuestas fueron insatisfactorias.
-Veinticinco fallos más (H5–H29) aparecieron después, con el producto ya en uso real: tres de ellos los
+Veintiséis fallos más (H5–H30) aparecieron después, con el producto ya en uso real: tres de ellos los
 delató el propio registro de auditoría, que para eso está, y ocho los vio el usuario antes que
 ninguna prueba. Uno (H20) no se ha logrado reproducir y está documentado como tal.
 
@@ -592,6 +592,38 @@ reales y comprueba que la aplicación aparece.
 Comprobado además que la prueba discrimina: revirtiendo sólo el arreglo del foco, informa
 literalmente de "el teclado está en otro sitio, el usuario tendría que hacer clic" — el síntoma que
 describió el usuario.
+
+### H30 — El vigilante moría en el mismo clic que AppLock 🔴 grave (detectado en uso real)
+
+**Síntoma.** "Si cierras por el administrador de tareas, la app no sigue bloqueando el programa."
+
+**Causa.** El vigilante se lanzaba como proceso **hijo**, y "Finalizar tarea" termina el árbol
+entero. El guardia moría junto a lo que guardaba, de modo que protegía exactamente del único caso
+para el que existe: ninguno. Con los dos procesos muertos, nada re-ocultaba nada y la ventana
+protegida se podía traer de vuelta.
+
+**Cómo se comprobó.** Un banco (`--ui-kill`) que bloquea una aplicación, mata AppLock como lo hace
+el administrador de tareas, **intenta revelar la ventana** —que es lo que haría cualquiera a
+continuación— y mide si vuelve a ocultarse.
+
+Distinguir las dos formas de matarlo fue lo que destapó el fallo. Terminando sólo el proceso
+principal, el vigilante sobrevivía y todo funcionaba; terminando el árbol, nada. La primera prueba
+que escribí mataba el árbol *y* daba por bueno el resultado porque miraba lo que no era.
+
+**Corrección.** El vigilante se crea fuera del árbol de AppLock, colgado del explorador, con el
+atributo `PROC_THREAD_ATTRIBUTE_PARENT_PROCESS` de `CreateProcess` — el mecanismo documentado para
+esto, no un truco. Quien recorra los descendientes de AppLock ya no lo encuentra. Si por lo que sea
+no se puede crear así, se cae al comportamiento anterior y **queda anotado como aviso en el
+registro**: peor es que la aplicación renuncie en silencio a protegerse.
+
+**Resultado medido.** Con el árbol terminado: el vigilante sobrevive, AppLock vuelve, y la ventana
+no llega a estar visible ni una décima de segundo. Y al revés, salir con orden desde la bandeja no
+deja ningún proceso colgado.
+
+**Lo que sigue siendo cierto.** El vigilante es un proceso normal y visible llamado `AppLock.exe`.
+Quien sepa lo que hace puede terminarlo también, y entonces la protección se acaba. Eso no es un
+descuido: es lo que dice `docs/05-seguridad-limitaciones.md`, y lo que cambia aquí es que ahora hace
+falta *saberlo*, en vez de conseguirlo por accidente con un clic.
 
 ## 8.2 Vectores revisados que ya estaban bien
 

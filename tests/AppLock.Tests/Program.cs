@@ -17,6 +17,16 @@ public static class Program
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
 
+        var animationProbe = Array.FindIndex(args,
+            a => string.Equals(a, "--ui-animation", StringComparison.OrdinalIgnoreCase));
+        if (animationProbe >= 0 && animationProbe + 1 < args.Length)
+        {
+            var dir = animationProbe + 2 < args.Length
+                ? args[animationProbe + 2]
+                : Path.Combine(Path.GetTempPath(), "applock-animation");
+            return WindowAnimationProbe.Run(args[animationProbe + 1], dir);
+        }
+
         var killProbe = Array.FindIndex(args,
             a => string.Equals(a, "--ui-kill", StringComparison.OrdinalIgnoreCase));
         if (killProbe >= 0 && killProbe + 1 < args.Length)

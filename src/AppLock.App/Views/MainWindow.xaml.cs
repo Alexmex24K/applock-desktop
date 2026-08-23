@@ -1,4 +1,7 @@
+using System;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -20,7 +23,44 @@ public partial class MainWindow : Window
         // not focusable. The search field therefore kept the caret and its focus ring for the rest
         // of the session, which reads as "it will not let go".
         PreviewMouseLeftButtonDown += ReleaseFocusOnBackgroundClick;
+        SourceInitialized += RestoreTheCaptionStyle;
     }
+
+    /// <summary>
+    /// Gives the window back the one style it needs to animate.
+    ///
+    /// Windows only plays the minimise and restore animations for a window that carries
+    /// WS_CAPTION, and WindowStyle="None" takes it away - so this window vanished and reappeared
+    /// instantly while every other window on the desktop glided. Measured before touching anything:
+    /// the style was 0x360F0000, with the minimise and maximise boxes present and the caption bit
+    /// missing, on a machine where the system animation setting was on.
+    ///
+    /// Nothing is drawn as a result. WindowChrome already extends the client area over the whole
+    /// frame, so the caption exists as far as the window manager is concerned and as far as the
+    /// user is concerned it does not exist at all - which is precisely the arrangement every
+    /// custom-chrome application uses.
+    /// </summary>
+    private void RestoreTheCaptionStyle(object? sender, EventArgs e)
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero)
+            return;
+
+        var style = GetWindowLong(handle, GwlStyle);
+        if ((style & WsCaption) == WsCaption)
+            return;
+
+        _ = SetWindowLong(handle, GwlStyle, style | WsCaption);
+    }
+
+    private const int GwlStyle = -16;
+    private const int WsCaption = 0x00C00000;
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    private static extern int GetWindowLong(IntPtr handle, int index);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongW")]
+    private static extern int SetWindowLong(IntPtr handle, int index, int value);
 
     private void ReleaseFocusOnBackgroundClick(object sender, MouseButtonEventArgs e)
     {

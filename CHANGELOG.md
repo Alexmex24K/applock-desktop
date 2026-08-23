@@ -5,6 +5,31 @@ Versionado [semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.0.4] — 2026-08-23
+
+### Corregido
+
+- **La ventana no tenía animación al minimizar ni al restaurar.** Desaparecía y reaparecía de golpe
+  mientras el resto del escritorio se deslizaba.
+
+  Windows sólo anima una ventana que lleve el estilo `WS_CAPTION`, y `WindowStyle="None"` —el que
+  permite tener una barra de título propia— se lo quita. Medido antes de tocar nada: los estilos de
+  la ventana eran `0x360F0000`, con los botones de minimizar y maximizar presentes y el bit de
+  caption ausente, en un equipo con las animaciones del sistema activadas.
+
+  El estilo se devuelve al crear la ventana. No se dibuja nada por ello: `WindowChrome` ya extiende
+  el área de cliente sobre todo el marco, así que la caption existe para el gestor de ventanas y no
+  existe para quien mira la pantalla — que es como funciona cualquier aplicación con barra de
+  título propia.
+
+  Comprobado filmándolo, porque una captura no muestra movimiento: se disparan los mensajes reales
+  de minimizar y restaurar y se toman catorce fotogramas separados 25 ms. Sin el arreglo, minimizar
+  daba `[100% 100% 100% …]` — la ventana ya no estaba en el primer fotograma. Con él,
+  `[51% 72% 86% 100% …]`, una rampa. Verificado también que no cambia nada más: sin barra de título
+  nativa, y maximizada sigue respetando la barra de tareas.
+
+---
+
 ## [1.0.3] — 2026-08-21
 
 ### Corregido

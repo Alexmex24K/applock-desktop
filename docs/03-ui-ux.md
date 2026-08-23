@@ -84,6 +84,16 @@ Un solo vocabulario, tres duraciones, y una regla: **el movimiento es respuesta,
 | 220 ms | Ventanas y hojas al aparecer, burbujas que nacen |
 | 190 ms | Hojas al desvanecerse, con entrada suave |
 
+**Minimizar y maximizar los hace Windows, no nosotros.** La ventana lleva `WS_CAPTION` aunque su
+barra de título sea propia, porque Windows sólo anima ventanas que tengan ese estilo y
+`WindowStyle="None"` lo quita. Sin él la ventana desaparecía de golpe mientras el resto del
+escritorio se deslizaba. No se dibuja ninguna caption: `WindowChrome` cubre el marco entero.
+
+Aquí no hay animación escrita a mano a propósito. Reimplementar el minimizado en WPF significa
+pelearse con el gestor de ventanas, ignorar la preferencia de movimiento reducido del sistema y no
+parecerse a nada de lo que hay alrededor. Lo correcto era devolverle a Windows lo que necesitaba
+para hacer su trabajo.
+
 **Las hojas, en concreto.** La primera versión entraba con rebote (`BackEase`) y subiendo 12 px.
 Tenía carácter y era demasiado para un panel que aparece cada vez que pulsas un atajo: se leía como
 la hoja *actuando* en vez de la hoja *llegando*. Ahora escala de 98,5 % a 100 %, sube 5 px y sin

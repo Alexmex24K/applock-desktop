@@ -17,6 +17,9 @@ public static class Program
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
 
+        if (args.Any(a => string.Equals(a, "--ui-tray-exit", StringComparison.OrdinalIgnoreCase)))
+            return TrayExitProbe.Run();
+
         var fullRun = Array.FindIndex(args,
             a => string.Equals(a, "--ui-all", StringComparison.OrdinalIgnoreCase));
         if (fullRun >= 0 && fullRun + 1 < args.Length)

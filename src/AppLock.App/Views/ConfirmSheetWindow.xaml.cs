@@ -14,6 +14,11 @@ public sealed class ConfirmSheetModel
     public string Message { get; init; } = string.Empty;
     public string Detail { get; init; } = string.Empty;
     public string ConfirmText { get; init; } = "Aceptar";
+
+    /// <summary>False when the sheet is telling the user something rather than asking.</summary>
+    public bool ShowCancel { get; init; } = true;
+
+    public Visibility CancelVisibility => ShowCancel ? Visibility.Visible : Visibility.Collapsed;
     public BitmapImage? Icon { get; init; }
 
     public Visibility IconMissingVisibility => Icon is null ? Visibility.Visible : Visibility.Collapsed;

@@ -552,13 +552,34 @@ public sealed class DialogService : IDialogService
 
     // --- simple message boxes ------------------------------------------------
 
+    /// <summary>
+    /// Asks a yes/no question.
+    ///
+    /// This used to be MessageBox.Show with the main window as its owner, and it crashed the
+    /// application every time it was asked from the tray: with the window closed there is no owner,
+    /// MessageBox builds a WindowInteropHelper from it, and that throws
+    /// "Value cannot be null. (Parameter 'window')". The exit confirmation is asked from the tray by
+    /// definition, so the one dialog guaranteed to hit it was the one on the way out.
+    ///
+    /// The product's own sheet needs no owner, and it looks like the rest of the product - which is
+    /// why it was written in the first place. These two were simply never moved over.
+    /// </summary>
     public bool Confirm(string title, string message) =>
-        MessageBox.Show(ResolveOwner() ?? Application.Current.MainWindow, message, title,
-            MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+        ShowSheet(new ConfirmSheetModel
+        {
+            Title = title,
+            Message = message,
+            ConfirmText = "Sí, continuar",
+        });
 
     public void Inform(string title, string message) =>
-        MessageBox.Show(ResolveOwner() ?? Application.Current.MainWindow, message, title,
-            MessageBoxButton.OK, MessageBoxImage.Information);
+        ShowSheet(new ConfirmSheetModel
+        {
+            Title = title,
+            Message = message,
+            ConfirmText = "Entendido",
+            ShowCancel = false,
+        });
 
     // --- helpers -------------------------------------------------------------
 

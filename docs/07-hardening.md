@@ -4,7 +4,7 @@ Análisis de evasión posterior a la implementación, y qué se cambió como con
 
 El método fue recorrer cada vector de la lista del requisito 7 contra el código ya escrito y
 preguntar *"¿qué pasa exactamente si alguien hace esto?"*. Cuatro respuestas fueron insatisfactorias.
-Veintiséis fallos más (H5–H30) aparecieron después, con el producto ya en uso real: tres de ellos los
+Veintiocho fallos más (H5–H32) aparecieron después, con el producto ya en uso real: tres de ellos los
 delató el propio registro de auditoría, que para eso está, y ocho los vio el usuario antes que
 ninguna prueba. Uno (H20) no se ha logrado reproducir y está documentado como tal.
 
@@ -624,6 +624,45 @@ deja ningún proceso colgado.
 Quien sepa lo que hace puede terminarlo también, y entonces la protección se acaba. Eso no es un
 descuido: es lo que dice `docs/05-seguridad-limitaciones.md`, y lo que cambia aquí es que ahora hace
 falta *saberlo*, en vez de conseguirlo por accidente con un clic.
+
+### H31 — Salir desde la bandeja reventaba 🔴 grave (detectado en uso real)
+
+**Síntoma.** Un diálogo de Microsoft .NET: *"Value cannot be null. (Parameter 'window')"*, y AppLock
+sin cerrarse.
+
+**Causa.** `MessageBox.Show(propietaria, ...)` con la ventana principal como propietaria. Desde la
+bandeja no hay ventana principal, `ResolveOwner()` devuelve null y
+`Application.Current.MainWindow` también; `MessageBox` construye un `WindowInteropHelper` a partir
+de ese null y ahí salta. Reproducido en aislado antes de tocar nada, y el mensaje coincide palabra
+por palabra.
+
+Lo que lo hacía inevitable: la confirmación de salida se pide **siempre** desde la bandeja. De todos
+los diálogos del producto, el único garantizado a encontrarse sin propietaria era ése.
+
+**Corrección.** Usar la hoja del propio producto, que no necesita propietaria — y que existe
+precisamente porque un `MessageBox` ignora el tema. `Confirm` e `Inform` eran los dos últimos sitios
+que seguían llamando al diálogo del sistema.
+
+### H32 — El fallo anterior no dejó rastro en el registro 🟠 medio
+
+Al buscar la excepción en el registro no había **nada**, y eso era una segunda avería.
+
+El icono de bandeja es un `NotifyIcon` de WinForms y sus manejadores corren bajo el bucle de
+mensajes de WinForms, no bajo el de WPF. `DispatcherUnhandledException` nunca los ve: WinForms
+captura primero y muestra su propio diálogo crudo. Un fallo en cualquier opción del menú de la
+bandeja era invisible para el registro.
+
+Ahora `Application.ThreadException` se registra y se le cuenta al usuario con las palabras del
+producto. Merece la pena separarlo del fallo que lo destapó: uno era un diálogo mal construido, el
+otro un agujero en el diagnóstico, y el segundo habría escondido al siguiente.
+
+**Verificación.** `--ui-tray-exit` muestra la hoja **sin propietaria**, la responde por
+accesibilidad y comprueba que devuelve "sí". La prueba comprueba además que el camino antiguo
+*sigue* fallando igual: si `MessageBox` dejara de lanzar, avisa en vez de dar un aprobado vacío.
+
+Pulsar el elemento real del menú de la bandeja no está automatizado, y es una decisión: automatizar
+el desplegable del área de notificación significa automatizar el shell de Windows, más frágil que lo
+que se quiere probar. Queda como comprobación manual en el plan de pruebas.
 
 ## 8.2 Vectores revisados que ya estaban bien
 

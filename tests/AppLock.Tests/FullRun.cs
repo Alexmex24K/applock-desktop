@@ -28,7 +28,7 @@ namespace AppLock.Tests;
 /// </summary>
 public static class FullRun
 {
-    private sealed record Probe(string Name, string What, Func<string, string, int> Run);
+    private sealed record Probe(string Name, string What, string[] Arguments);
 
     public static int Run(string appLockExe, string outputDir)
     {
@@ -40,35 +40,39 @@ public static class FullRun
 
         Directory.CreateDirectory(outputDir);
 
+        string Out(string name) => Path.Combine(outputDir, name);
+
         var probes = new[]
         {
             new Probe("interfaz", "ventana principal, overlay, selector y teclado",
-                (exe, dir) => UiDemo.Run(exe, Path.Combine(dir, "interfaz"), 3)),
+                ["--ui-demo", appLockExe, Out("interfaz"), "3"]),
 
             new Probe("atajos", "el campo de atajos acepta clic y combinación",
-                (_, dir) => HotKeyBoxProbe.Run(Path.Combine(dir, "atajos"),
-                    withGlobalHotKey: false, withService: true)),
+                ["--ui-hotkey", Out("atajos"), "--with-service"]),
 
             new Probe("ajustes", "abrir Configuración con PIN y cerrarla",
-                (exe, dir) => SettingsProbe.Run(exe, Path.Combine(dir, "ajustes"))),
+                ["--ui-settings", appLockExe, Out("ajustes")]),
 
             new Probe("atajo-erroneo", "un atajo sustituye al popup del otro",
-                (exe, dir) => ShortcutSwapProbe.Run(exe, Path.Combine(dir, "atajo-erroneo"))),
+                ["--ui-swap", appLockExe, Out("atajo-erroneo")]),
 
             new Probe("relanzar", "una app bloqueada no puede abrir ventanas",
-                (exe, dir) => RelaunchProbe.Run(exe, Path.Combine(dir, "relanzar"))),
+                ["--ui-relaunch", appLockExe, Out("relanzar")]),
 
             new Probe("acceso-directo", "pulsar el icono, PIN sin ratón, la app abre",
-                (exe, dir) => LaunchFlowProbe.Run(exe, Path.Combine(dir, "acceso-directo"))),
+                ["--ui-launch", appLockExe, Out("acceso-directo")]),
 
             new Probe("cierre-sesion", "dejar el equipo bloquea todo",
-                (exe, dir) => SessionEndProbe.Run(exe, Path.Combine(dir, "cierre-sesion"))),
+                ["--ui-session", appLockExe, Out("cierre-sesion")]),
 
             new Probe("finalizar-tarea", "el vigilante sobrevive a End task",
-                (exe, _) => KillProbe.Run(exe, withGuardian: true, killTree: true)),
+                ["--ui-kill", appLockExe, "--guardian", "--tree"]),
+
+            new Probe("salir-bandeja", "la confirmación de salida sin ventana propietaria",
+                ["--ui-tray-exit"]),
 
             new Probe("animaciones", "minimizar y restaurar se animan",
-                (exe, dir) => WindowAnimationProbe.Run(exe, Path.Combine(dir, "animaciones"))),
+                ["--ui-animation", appLockExe, Out("animaciones")]),
         };
 
         Console.WriteLine();
@@ -91,7 +95,7 @@ public static class FullRun
                 RemoveThrowawayConfiguration();
 
                 var watch = Stopwatch.StartNew();
-                var code = SafeRun(probe, appLockExe, outputDir);
+                var code = RunInItsOwnProcess(probe);
                 watch.Stop();
 
                 results.Add((probe.Name, probe.What, code, watch.Elapsed.TotalSeconds));
@@ -107,14 +111,43 @@ public static class FullRun
         return Report(results);
     }
 
-    /// <summary>A probe that throws must not take the rest of the run - or the restore - with it.</summary>
-    private static int SafeRun(Probe probe, string exe, string outputDir)
+    /// <summary>
+    /// Runs one probe as a separate process.
+    ///
+    /// In-process was the obvious choice and it does not work: two of these host WPF, and a process
+    /// may only ever create one Application. The second one to run threw
+    /// "No se puede crear más de una instancia System.Windows.Application" and took the whole run
+    /// with it. Separate processes also mean no probe can leave static state behind for the next
+    /// one, which for a suite that pokes at global window hooks is worth having on purpose.
+    /// </summary>
+    private static int RunInItsOwnProcess(Probe probe)
     {
+        var self = Environment.ProcessPath;
+        if (self is null)
+        {
+            Console.WriteLine("      EXCEPTION: cannot find my own executable to re-run.");
+            return 1;
+        }
+
+        var startInfo = new ProcessStartInfo { FileName = self, UseShellExecute = false };
+        foreach (var argument in probe.Arguments)
+            startInfo.ArgumentList.Add(argument);
+
         try
         {
-            return probe.Run(exe, outputDir);
+            using var child = Process.Start(startInfo);
+            if (child is null)
+                return 1;
+
+            // Generous: the slowest of these waits on a watchdog restart and a suspend.
+            if (child.WaitForExit(180_000))
+                return child.ExitCode;
+
+            Console.WriteLine("      EXCEPTION: the probe did not finish in three minutes; killing it.");
+            child.Kill(entireProcessTree: true);
+            return 1;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             Console.WriteLine($"      EXCEPTION: {ex.GetType().Name}: {ex.Message}");
             return 1;

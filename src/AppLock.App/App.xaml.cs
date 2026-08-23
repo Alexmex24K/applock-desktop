@@ -182,6 +182,23 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
             logger.Error("App", "Unhandled domain exception.", args.ExceptionObject as Exception);
 
+        // The tray icon is a WinForms NotifyIcon, so its menu handlers run under the WinForms
+        // message pump - not WPF's. An exception there never reached the handler above: WinForms
+        // caught it first and put up its own raw ".NET has encountered a problem" dialog, and
+        // nothing was written down. That is how a crash on the Exit menu item left no trace in the
+        // log at all. Now it is logged, and the user is told in the product's own words.
+        System.Windows.Forms.Application.ThreadException += (_, args) =>
+        {
+            logger.Error("App", "Unhandled exception on the tray thread.", args.Exception);
+            _dialogs?.Inform("AppLock",
+                "Algo ha fallado dentro de AppLock y la acción no se ha completado. "
+                + $"({args.Exception.GetType().Name}: {args.Exception.Message}) "
+                + "La protección sigue activa; el detalle está en el registro.");
+        };
+
+        System.Windows.Forms.Application.SetUnhandledExceptionMode(
+            System.Windows.Forms.UnhandledExceptionMode.CatchException);
+
         audit.Record(AuditEventType.ServiceStarted,
             $"v{typeof(App).Assembly.GetName().Version} silent={silent}");
 

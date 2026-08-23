@@ -5,6 +5,39 @@ Versionado [semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.0.5] — 2026-08-23
+
+### Corregido
+
+- **Salir desde la bandeja lanzaba un error de .NET.** *"Value cannot be null. (Parameter 'window')"*,
+  y AppLock no se cerraba.
+
+  La confirmación era un `MessageBox` con la ventana principal como propietaria. Desde la bandeja no
+  hay ventana principal: `MessageBox` construye internamente un `WindowInteropHelper` a partir de
+  ella y eso lanza esa excepción exacta. La confirmación de salida se pide **siempre** desde la
+  bandeja, así que el único diálogo condenado a chocar con esto era justo el de la salida.
+
+  Ahora usa la hoja del propio producto, que no necesita propietaria — y que se escribió
+  precisamente para no depender de los diálogos del sistema. Estos dos eran los últimos que
+  quedaban sin migrar.
+
+- **Ese fallo no dejó ni una línea en el registro.** El menú de la bandeja es WinForms y sus
+  manejadores corren bajo su propio bucle de mensajes, no bajo el de WPF, así que el manejador de
+  excepciones no controladas nunca lo vio: WinForms mostró su propio diálogo crudo y no se escribió
+  nada. Ahora esas excepciones se registran y se cuentan al usuario con las palabras del producto.
+
+### Interno
+
+- `--ui-all` ejecuta los diez bancos de prueba contra la aplicación real y devuelve una tabla.
+  Aparta la configuración del usuario una vez y la devuelve pase lo que pase.
+- Cada banco corre en su propio proceso. Dos de ellos crean una `Application` de WPF, y sólo puede
+  haber una por proceso; además así ninguno hereda estado global de otro.
+- Arreglado un banco que llevaba roto sin que se notara —se desplazaba un número fijo de muescas
+  hasta un control que había cambiado de sitio— y otro que era intermitente por usar esperas de
+  tiempo fijo en vez de esperar a la condición.
+
+---
+
 ## [1.0.4] — 2026-08-23
 
 ### Corregido

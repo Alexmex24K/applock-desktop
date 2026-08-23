@@ -67,7 +67,8 @@
                     Margin="0,18,0,0" Click="Confirm_Click" />
 
             <Button Content="Cancelar" Style="{StaticResource GhostButton}"
-                    HorizontalAlignment="Stretch" Margin="0,4,0,0" Click="Cancel_Click" />
+                    HorizontalAlignment="Stretch" Margin="0,4,0,0" Click="Cancel_Click"
+                    Visibility="{Binding CancelVisibility}" />
         </StackPanel>
     </Border>
 </Window>

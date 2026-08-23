@@ -87,10 +87,12 @@ public static class UiDemo
             // --- the real global shortcut, delivered through the keyboard -------
             Console.WriteLine("  [2] pressing Ctrl + Alt + '.' ...");
             SendCtrlAltPeriod();
-            Thread.Sleep(1500);
 
-            var picker = enumerator.GetTopLevelWindows(new[] { app.Id })
-                .Any(w => w.Title.Contains("Desbloquear", StringComparison.OrdinalIgnoreCase));
+            // Waiting for the window, not for a stopwatch. A second and a half is usually plenty
+            // and occasionally is not - the shortcut has to be registered, the sheet built and its
+            // entrance animated - and a probe that fails on a slow moment teaches you to ignore red.
+            var picker = WaitFor(() => enumerator.GetTopLevelWindows(new[] { app.Id })
+                .Any(w => w.Title.Contains("Desbloquear", StringComparison.OrdinalIgnoreCase)), 10_000);
             Console.WriteLine(picker
                 ? "      the shortcut opened the unlock picker"
                 : "      WARNING: no picker window appeared - the shortcut did not register");
@@ -130,10 +132,11 @@ public static class UiDemo
         Capture(Path.Combine(_outputDir, "03-keyboard.png"));
 
         Send(VkReturn);
-        Thread.Sleep(1600);
+
+        var pin = WaitFor(() => enumerator.GetTopLevelWindows(new[] { app.Id })
+            .Any(w => w.Title.Equals("AppLock", StringComparison.OrdinalIgnoreCase)), 10_000);
 
         var windows = enumerator.GetTopLevelWindows(new[] { app.Id });
-        var pin = windows.Any(w => w.Title.Equals("AppLock", StringComparison.OrdinalIgnoreCase));
 
         Console.WriteLine(pin
             ? "      Enter on the highlighted row opened the PIN prompt"

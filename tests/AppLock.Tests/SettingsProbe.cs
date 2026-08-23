@@ -91,16 +91,17 @@ public static class SettingsProbe
                               + $"{setRect.Right - setRect.Left}x{setRect.Bottom - setRect.Top}");
             Capture(Path.Combine(outputDir, "settings-01-open.png"));
 
-            // Scroll down to the shortcut section so the three fields can be seen.
-            SetCursorPos((setRect.Left + setRect.Right) / 2, (setRect.Top + setRect.Bottom) / 2);
-            Thread.Sleep(200);
-            for (var i = 0; i < 17; i++)
+            // Scroll until the shortcut field is actually on screen, rather than a fixed number of
+            // notches. The fixed number was tuned by hand while looking for a different section,
+            // and every later change to the settings layout silently moved the target: the click
+            // ended up landing on whatever application happened to be behind the window.
+            if (!ScrollFieldIntoView(settings.Handle, setRect))
             {
-                mouse_event(MouseWheel, 0, 0, unchecked((uint)-360), UIntPtr.Zero);
-                Thread.Sleep(120);
+                Console.WriteLine("  FAIL: could not bring the shortcut field into view.");
+                return 1;
             }
 
-            Thread.Sleep(700);
+            Thread.Sleep(500);
             Capture(Path.Combine(outputDir, "settings-01b-shortcuts.png"));
 
             var shortcutOk = DriveTheShortcutField(settings.Handle, outputDir);
@@ -138,6 +139,64 @@ public static class SettingsProbe
     }
 
     /// <summary>
+    /// Scrolls the settings window until the shortcut field is inside it, and says whether it got
+    /// there. Bounded, so a layout that never shows the field fails loudly instead of spinning.
+    /// </summary>
+    private static bool ScrollFieldIntoView(IntPtr settingsHandle, Rect window)
+    {
+        SetCursorPos((window.Left + window.Right) / 2, (window.Top + window.Bottom) / 2);
+        Thread.Sleep(200);
+
+        // Above the title strip, and above the footer that carries the Cerrar button - a field
+        // technically inside the window but underneath the footer cannot be clicked.
+        var top = window.Top + 60;
+        var bottom = window.Bottom - 100;
+        var previousTop = double.NaN;
+
+        for (var attempt = 0; attempt < 40; attempt++)
+        {
+            var field = FindField(settingsHandle);
+            if (field is null)
+            {
+                Console.WriteLine("      the field is not in the accessibility tree");
+                return false;
+            }
+
+            var box = field.Current.BoundingRectangle;
+
+            if (box.Top >= top && box.Bottom <= bottom)
+            {
+                Console.WriteLine($"      field in view after {attempt} scroll notch(es)");
+                return true;
+            }
+
+            // Compare the edge that is actually out of bounds. Testing the field's *top* against
+            // the band's *bottom* made it oscillate: one notch is about 48 px, so near the boundary
+            // the field bounced between just-above and just-below and never satisfied either test.
+            var direction = box.Bottom > bottom ? -360 : 360;
+
+            if (Math.Abs(box.Top - previousTop) < 0.5)
+            {
+                Console.WriteLine("      the list will not scroll any further");
+                return false;
+            }
+
+            previousTop = box.Top;
+            mouse_event(MouseWheel, 0, 0, unchecked((uint)direction), UIntPtr.Zero);
+            Thread.Sleep(110);
+        }
+
+        return false;
+    }
+
+    /// <summary>The shortcut field, by class: its accessible name carries its value too.</summary>
+    private static System.Windows.Automation.AutomationElement? FindField(IntPtr settingsHandle) =>
+        System.Windows.Automation.AutomationElement.FromHandle(settingsHandle).FindFirst(
+            System.Windows.Automation.TreeScope.Descendants,
+            new System.Windows.Automation.PropertyCondition(
+                System.Windows.Automation.AutomationElement.ClassNameProperty, "HotKeyBox"));
+
+    /// <summary>
     /// Clicks the real shortcut field in the real settings window and types a combination into it.
     ///
     /// Every earlier check of this ran against the control in isolation or against the service
@@ -150,12 +209,7 @@ public static class SettingsProbe
         Console.WriteLine();
         Console.WriteLine("    the shortcut field, in the real settings window");
 
-        var root = System.Windows.Automation.AutomationElement.FromHandle(settingsHandle);
-        // By class, not by name: the field's accessible name now carries its current value too.
-        var field = root.FindFirst(
-            System.Windows.Automation.TreeScope.Descendants,
-            new System.Windows.Automation.PropertyCondition(
-                System.Windows.Automation.AutomationElement.ClassNameProperty, "HotKeyBox"));
+        var field = FindField(settingsHandle);
 
         if (field is null)
         {

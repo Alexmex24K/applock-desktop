@@ -9,11 +9,19 @@ dotnet run --project tests\AppLock.Tests
 # Además, las pruebas contra ventanas reales (abre y cierra el Bloc de notas)
 dotnet run --project tests\AppLock.Tests -- --integration
 
-# Interfaz, teclado y rendimiento sobre la aplicación real
-AppLock.Tests.exe --ui-demo <ruta a AppLock.exe> <carpeta de salida> [bloqueadas] [light|dark]
+# TODO lo de abajo, de una vez, con una tabla al final
+AppLock.Tests.exe --ui-all <ruta a AppLock.exe> [carpeta de salida]
 
-# El campo de atajos, con un clic y una pulsación de verdad
-AppLock.Tests.exe --ui-hotkey <carpeta de salida> [--with-service] [--with-global]
+# Y cada banco por separado, cuando se está persiguiendo uno en concreto:
+AppLock.Tests.exe --ui-demo <exe> <salida> [bloqueadas] [light|dark]
+AppLock.Tests.exe --ui-hotkey <salida> [--with-service] [--with-global]
+AppLock.Tests.exe --ui-settings <exe> <salida>
+AppLock.Tests.exe --ui-swap <exe> <salida>
+AppLock.Tests.exe --ui-relaunch <exe> [salida]
+AppLock.Tests.exe --ui-launch <exe> [salida]
+AppLock.Tests.exe --ui-session <exe> [salida]
+AppLock.Tests.exe --ui-kill <exe> [--guardian] [--tree]
+AppLock.Tests.exe --ui-animation <exe> [salida]
 
 # Prueba de humo de extremo a extremo del ejecutable ya compilado
 .\tests\AppLock.Tests\bin\Debug\net9.0-windows\win-x64\AppLock.Tests.exe --smoke `
@@ -26,6 +34,29 @@ imprime el resultado o la excepción completa. Fue lo que localizó el fallo de 
 
 > La prueba de humo escribe una configuración desechable en `%LOCALAPPDATA%\AppLock` y la borra al
 > terminar. **Se niega a ejecutarse si ya existe una instalación real**, para no pisar su PIN.
+
+### Por qué no se usa Playwright, Selenium ni parecidos
+
+Se preguntó, y la respuesta es que no pueden. Playwright, Selenium y Cypress automatizan
+**navegadores**, hablando con ellos por su protocolo de depuración. AppLock es WPF: 77 archivos C#,
+11 de XAML, cero de web. No hay navegador al que conectarse ni DOM que consultar.
+
+Lo que hace su trabajo aquí es la combinación que ya usan los bancos:
+
+| Para qué | Con qué |
+|---|---|
+| Encontrar un control y leer su estado | **UI Automation** (`System.Windows.Automation`), la API de accesibilidad de Windows — el equivalente al DOM |
+| Pulsar y teclear de verdad | `SendInput` / `keybd_event` / `mouse_event`, al nivel del sistema |
+| Ver qué se dibujó | Capturas de pantalla comparadas píxel a píxel |
+| Ver si algo se **movió** | Ráfagas de fotogramas comparadas contra el estado final |
+
+Es más trabajo que `page.click()`, y a cambio prueba la aplicación de verdad, no una simulación de
+ella. Todo lo que ha aparecido en `docs/07-hardening.md` desde H21 lo encontró este montaje, no una
+revisión de código.
+
+**La regla que se ha ganado a base de fallos:** un banco que no distingue el antes del después no
+vale. Varios de estos daban verde antes de arreglar el fallo que decían comprobar. Antes de creerse
+uno nuevo, hay que revertir el arreglo y ver que se pone rojo.
 
 ## 5.2 Estado actual
 

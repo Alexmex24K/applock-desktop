@@ -9,7 +9,7 @@ Cómo llevar AppLock de este ordenador a los demás.
 Un único archivo:
 
 ```
-artifacts\installer\AppLock-1.0.5-setup.exe      (~61 MB)
+artifacts\installer\AppLock-1.0.6-setup.exe      (~61 MB)
 ```
 
 No hace falta nada más. El ejecutable que instala es **autocontenido**: lleva dentro el runtime de
@@ -41,13 +41,13 @@ Para desplegar sin que nadie pulse nada:
 
 ```bat
 :: Para el usuario que ejecuta el comando. No requiere administrador.
-AppLock-1.0.5-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER
+AppLock-1.0.6-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER
 
 :: Para todo el equipo. Requiere ejecutarlo elevado.
-AppLock-1.0.5-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS
+AppLock-1.0.6-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS
 
 :: Con registro, útil cuando algo falla en un equipo concreto.
-AppLock-1.0.5-setup.exe /VERYSILENT /NORESTART /CURRENTUSER /LOG="%TEMP%\applock-setup.log"
+AppLock-1.0.6-setup.exe /VERYSILENT /NORESTART /CURRENTUSER /LOG="%TEMP%\applock-setup.log"
 ```
 
 | Modificador | Para qué |
@@ -139,5 +139,5 @@ $h = $null
 if ([System.Threading.EventWaitHandle]::TryOpenExisting("Local\AppLock.Quit.v1", [ref]$h)) {
     $null = $h.Set(); $h.Dispose(); Start-Sleep -Seconds 5
 }
-Start-Process .\AppLock-1.0.5-setup.exe -ArgumentList "/VERYSILENT","/NORESTART","/CURRENTUSER" -Wait
+Start-Process .\AppLock-1.0.6-setup.exe -ArgumentList "/VERYSILENT","/NORESTART","/CURRENTUSER" -Wait
 ```

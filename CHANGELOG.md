@@ -5,6 +5,31 @@ Versionado [semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.0.6] — 2026-09-20
+
+### Añadido
+
+- **Se puede bloquear una aplicación aunque no esté abierta.** El botón *Bloquear* estaba
+  deshabilitado para todo lo que no estuviera en marcha.
+
+  En su momento tenía sentido: bloquear sólo ocultaba ventanas, así que bloquear algo sin ventanas
+  no hacía nada y ofrecerlo habría sido mentir. Eso dejó de ser cierto en la 1.0.2, cuando una
+  aplicación bloqueada pasó a **no poder abrirse**. Desde entonces bloquear una aplicación cerrada
+  es el caso más útil que hay — «que esto siga cerrado hasta que yo ponga el PIN» — y era justo el
+  que el botón impedía.
+
+  El motor ya lo hacía bien; lo único que sobraba era la condición en la interfaz.
+
+### Cambiado
+
+- Una aplicación bloqueada y cerrada dice **«Cerrada · no se puede abrir sin el PIN»** en lugar de
+  «No se está ejecutando». Lo segundo es cierto y se lee como si el bloqueo no estuviera haciendo
+  nada, cuando es justo la razón por la que no va a abrirse.
+- En el selector de desbloqueo, una aplicación sin ventanas ocultas dice **«Cerrada · el PIN la
+  abrirá»** en vez de «0 ventanas ocultas», que ahora es un caso normal y no una rareza.
+
+---
+
 ## [1.0.5] — 2026-08-23
 
 ### Corregido

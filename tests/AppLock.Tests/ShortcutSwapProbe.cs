@@ -174,7 +174,35 @@ public static class ShortcutSwapProbe
     {
         for (var attempt = 0; attempt < 8; attempt++)
         {
-            SetForegroundWindow(handle);
+            // Windows only lets a process take the foreground if it is the one the user last gave
+            // input to. A test harness never is, so it hands itself that right the documented way:
+            // a synthetic keystroke first, then borrow the current foreground thread's input queue
+            // for the moment the call takes. Without this the probe reported "inconclusive" every
+            // run, which is nearly as useless as a false failure.
+            keybd_event(VkMenu, 0, 0, UIntPtr.Zero);
+            keybd_event(VkMenu, 0, KeyUp, UIntPtr.Zero);
+
+            var foreground = GetForegroundWindow();
+            var owner = foreground == IntPtr.Zero ? 0u : GetWindowThreadProcessId(foreground, out _);
+            var target = GetWindowThreadProcessId(handle, out _);
+            var current = GetCurrentThreadId();
+
+            var attachedToOwner = owner != 0 && owner != current && AttachThreadInput(current, owner, true);
+            var attachedToTarget = target != current && AttachThreadInput(current, target, true);
+
+            try
+            {
+                SetForegroundWindow(handle);
+                BringWindowToTop(handle);
+            }
+            finally
+            {
+                if (attachedToTarget)
+                    AttachThreadInput(current, target, false);
+                if (attachedToOwner)
+                    AttachThreadInput(current, owner, false);
+            }
+
             Thread.Sleep(400);
 
             if (GetForegroundWindow() == handle)
@@ -183,6 +211,18 @@ public static class ShortcutSwapProbe
 
         return false;
     }
+
+    [DllImport("user32.dll")]
+    private static extern bool BringWindowToTop(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool AttachThreadInput(uint attachTo, uint attachFrom, bool attach);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
 
     private static string[] Titles(WindowEnumerator windows, Process app)
     {

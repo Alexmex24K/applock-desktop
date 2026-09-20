@@ -84,6 +84,11 @@ public static class UiDemo
             Capture(Path.Combine(outputDir, "01-main.png"));
             Console.WriteLine("  [1] main window + overlay captured");
 
+            var lockable = ClosedApplicationsCanBeLocked();
+            Console.WriteLine(lockable
+                ? "      an application that is not running can be locked from the list"
+                : "      FAIL: the lock button is greyed out for applications that are not running");
+
             // --- the real global shortcut, delivered through the keyboard -------
             Console.WriteLine("  [2] pressing Ctrl + Alt + '.' ...");
             SendCtrlAltPeriod();
@@ -103,7 +108,7 @@ public static class UiDemo
             var keyboard = picker && DriveThePickerWithTheKeyboard(enumerator, app);
 
             Measure(app);
-            return picker && keyboard ? 0 : 1;
+            return picker && keyboard && lockable ? 0 : 1;
         }
         finally
         {
@@ -150,6 +155,38 @@ public static class UiDemo
         Thread.Sleep(500);
 
         return pin;
+    }
+
+    /// <summary>
+    /// Whether the list offers to lock something that is not running.
+    ///
+    /// Every application the demo provisions is closed, so every "Bloquear" button in the window is
+    /// this case. The button used to be disabled, which is exactly what made it impossible to say
+    /// "keep this shut until I enter my PIN" about an application you had already closed.
+    /// </summary>
+    private static bool ClosedApplicationsCanBeLocked()
+    {
+        var buttons = System.Windows.Automation.AutomationElement.RootElement.FindAll(
+            System.Windows.Automation.TreeScope.Descendants,
+            new System.Windows.Automation.AndCondition(
+                new System.Windows.Automation.PropertyCondition(
+                    System.Windows.Automation.AutomationElement.NameProperty, "Bloquear"),
+                new System.Windows.Automation.PropertyCondition(
+                    System.Windows.Automation.AutomationElement.ControlTypeProperty,
+                    System.Windows.Automation.ControlType.Button)));
+
+        var total = 0;
+        var enabled = 0;
+
+        foreach (System.Windows.Automation.AutomationElement button in buttons)
+        {
+            total++;
+            if (button.Current.IsEnabled)
+                enabled++;
+        }
+
+        Console.WriteLine($"      \"Bloquear\" buttons: {enabled} of {total} enabled");
+        return total > 0 && enabled == total;
     }
 
     /// <summary>Samples the cost of leaving AppLock running: this thing lives in the tray all day.</summary>

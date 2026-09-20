@@ -147,7 +147,12 @@ public sealed class AppRowViewModel : ViewModelBase
         get
         {
             if (!IsRunning)
-                return "No se está ejecutando";
+            {
+                // Locked and closed is not the same as closed. Saying only "not running" invites
+                // the reading that the lock is doing nothing, when in fact it is the reason the
+                // application will refuse to open.
+                return IsLocked ? "Cerrada · no se puede abrir sin el PIN" : "No se está ejecutando";
+            }
 
             var windows = _windowCount == 1 ? "1 ventana" : $"{_windowCount} ventanas";
             var processes = _processCount == 1 ? "1 proceso" : $"{_processCount} procesos";
@@ -157,7 +162,17 @@ public sealed class AppRowViewModel : ViewModelBase
 
     public string ActionCaption => IsLocked ? "Desbloquear" : "Bloquear";
 
-    public bool CanToggleLock => ProtectionEnabled && (IsRunning || IsLocked);
+    /// <summary>
+    /// Whether the lock button does anything. Protection on is the only requirement.
+    ///
+    /// It used to demand that the application be running, and at the time that was reasonable:
+    /// locking only concealed windows, so locking something with no windows achieved nothing and
+    /// offering it would have been a lie. That stopped being true once a locked application could
+    /// no longer be opened at all - now locking a closed one is the most useful case there is.
+    /// "Keep this shut until I enter my PIN" is a thing people want, and the button was greyed out
+    /// for exactly that.
+    /// </summary>
+    public bool CanToggleLock => ProtectionEnabled;
 
     public string ProtectionCaption => ProtectionEnabled ? "Desactivar protección" : "Activar protección";
 

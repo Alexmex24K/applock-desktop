@@ -176,6 +176,20 @@ Detalles:
 - Aviso en línea, en ámbar, si la app corre elevada y AppLock no: *"Requiere ejecutar AppLock como administrador"*.
 - Cerrar con ✕ **minimiza a la bandeja**, no cierra (con aviso la primera vez).
 
+### Bloquear algo que está cerrado
+
+El botón *Bloquear* está disponible aunque la aplicación no esté en marcha, y ese es el caso más
+útil: «que esto siga cerrado hasta que yo ponga el PIN».
+
+Estuvo deshabilitado hasta la 1.0.6, y entonces tenía razón de ser — bloquear sólo ocultaba
+ventanas, así que sobre una aplicación cerrada no habría hecho nada. Dejó de tenerla cuando una
+aplicación bloqueada pasó a no poder abrirse: desde ese momento el bloqueo es una **decisión**, no
+una operación sobre ventanas, y negarlo sobre algo cerrado era negar lo único que hacía falta.
+
+La fila lo dice con esas palabras: **«Cerrada · no se puede abrir sin el PIN»**, no «No se está
+ejecutando». Las dos frases son ciertas; la segunda invita a pensar que el bloqueo no está haciendo
+nada, justo cuando es la razón de que no se abra.
+
 ## 3.4 Pantalla de bloqueo (pantalla completa, topmost, por monitor)
 
 ```

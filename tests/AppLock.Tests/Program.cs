@@ -1086,6 +1086,37 @@ otepad.exe");
                 "the lock is on disk before the machine goes, not only in memory");
         });
 
+        Test.Case(suite, "An application that is not running can still be locked", () =>
+        {
+            // The useful case, and the one that used to be refused: nothing is open, and the lock
+            // is what stops it being opened. There are no windows to conceal and that is fine -
+            // the lock is a decision, not an operation on windows.
+            var harness = new LockHarness();
+            var app = harness.AddApp("Chrome", @"C:\Apps\chrome.exe");
+
+            harness.Manager.LockAsync(new[] { app.Id }, LockReason.Manual).GetAwaiter().GetResult();
+
+            Assert.True(harness.Configuration.FindById(app.Id)!.IsLocked,
+                "it is locked even with nothing to hide");
+            Assert.Equal(0, harness.Concealer.ConcealCalls.Count, "and nothing was concealed");
+            Assert.True(harness.Audit.CountOf(AuditEventType.AppLocked) > 0, "and it is recorded");
+        });
+
+        Test.Case(suite, "Locking everything does not skip what is closed", () =>
+        {
+            var harness = new LockHarness();
+            var open = harness.AddApp("VLC", @"C:\Apps\vlc.exe");
+            var closed = harness.AddApp("Chrome", @"C:\Apps\chrome.exe");
+            harness.AddProcess(100, @"C:\Apps\vlc.exe");
+            harness.AddWindow(0xC001, 100, "Reproduciendo");
+
+            harness.Manager.LockAllAsync(LockReason.Manual).GetAwaiter().GetResult();
+
+            Assert.True(harness.Configuration.FindById(open.Id)!.IsLocked, "the open one is locked");
+            Assert.True(harness.Configuration.FindById(closed.Id)!.IsLocked,
+                "and so is the one that was not running");
+        });
+
         Test.Case(suite, "Windows that predate the lock are never discarded", () =>
         {
             var harness = new LockHarness();

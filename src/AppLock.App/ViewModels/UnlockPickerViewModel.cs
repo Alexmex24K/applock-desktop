@@ -17,7 +17,15 @@ public sealed class LockedAppViewModel
         DisplayName = app.DisplayName;
         Icon = icon;
         WindowCount = windowCount;
-        Detail = windowCount == 1 ? "1 ventana oculta" : $"{windowCount} ventanas ocultas";
+        // Zero is a normal answer now, not an oddity: an application can be locked while closed,
+        // and "0 ventanas ocultas" reads like something went wrong rather than like the lock is
+        // simply keeping it shut.
+        Detail = windowCount switch
+        {
+            0 => "Cerrada · el PIN la abrirá",
+            1 => "1 ventana oculta",
+            _ => $"{windowCount} ventanas ocultas",
+        };
     }
 
     public string Id { get; }

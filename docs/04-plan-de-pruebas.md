@@ -12,6 +12,9 @@ dotnet run --project tests\AppLock.Tests -- --integration
 # TODO lo de abajo, de una vez, con una tabla al final
 AppLock.Tests.exe --ui-all <ruta a AppLock.exe> [carpeta de salida]
 
+# Uno solo, por nombre, y por el mismo camino protegido
+AppLock.Tests.exe --ui-all <exe> [salida] --only finalizar
+
 # Y cada banco por separado, cuando se está persiguiendo uno en concreto:
 AppLock.Tests.exe --ui-demo <exe> <salida> [bloqueadas] [light|dark]
 AppLock.Tests.exe --ui-hotkey <salida> [--with-service] [--with-global]
@@ -34,6 +37,26 @@ imprime el resultado o la excepción completa. Fue lo que localizó el fallo de 
 
 > La prueba de humo escribe una configuración desechable en `%LOCALAPPDATA%\AppLock` y la borra al
 > terminar. **Se niega a ejecutarse si ya existe una instalación real**, para no pisar su PIN.
+
+### La configuración del usuario no se toca a mano. Nunca
+
+`--ui-all` aparta `%LOCALAPPDATA%\AppLock` al empezar y la devuelve al terminar, pase lo que pase.
+Los bancos crean PIN, añaden aplicaciones y borran el directorio al acabar, así que ejecutar uno
+sobre la configuración real la destruye.
+
+Por eso existe `--only`: para lanzar **un** banco sin la tentación de apartar los datos a mano
+primero. Esa tentación tiene precio conocido — se perdió el PIN y la lista de aplicaciones de un
+usuario real haciéndolo así.
+
+Dos reglas que salieron de aquello, y que están escritas en el código:
+
+- **Nada reutiliza una copia anterior.** La primera versión usaba un nombre fijo y, si ya existía
+  —que es lo que deja una ejecución interrumpida—, devolvía esa carpeta vieja *sin apartar la
+  configuración real*, que luego se borraba para poner la vieja en su sitio. Ahora cada ejecución
+  crea una carpeta con marca de tiempo.
+- **Nada borra un directorio que no haya creado.** Si al restaurar hay algo en medio, se aparta en
+  lugar de borrarse, y el borrado sólo ocurre con una bandera que confirma que los datos del usuario
+  están a salvo en otro sitio.
 
 ### Por qué no se usa Playwright, Selenium ni parecidos
 

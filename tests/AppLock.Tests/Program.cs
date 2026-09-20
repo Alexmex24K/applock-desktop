@@ -27,7 +27,11 @@ public static class Program
             var dir = fullRun + 2 < args.Length
                 ? args[fullRun + 2]
                 : Path.Combine(Path.GetTempPath(), "applock-pruebas");
-            return FullRun.Run(args[fullRun + 1], dir);
+            var onlyAt = Array.FindIndex(args,
+                a => string.Equals(a, "--only", StringComparison.OrdinalIgnoreCase));
+            var only = onlyAt >= 0 && onlyAt + 1 < args.Length ? args[onlyAt + 1] : null;
+
+            return FullRun.Run(args[fullRun + 1], dir, only);
         }
 
         var animationProbe = Array.FindIndex(args,

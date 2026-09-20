@@ -30,7 +30,7 @@ public static class FullRun
 {
     private sealed record Probe(string Name, string What, string[] Arguments);
 
-    public static int Run(string appLockExe, string outputDir)
+    public static int Run(string appLockExe, string outputDir, string? only = null)
     {
         if (!File.Exists(appLockExe))
         {
@@ -42,8 +42,8 @@ public static class FullRun
 
         string Out(string name) => Path.Combine(outputDir, name);
 
-        var probes = new[]
-        {
+        Probe[] probes =
+        [
             new Probe("interfaz", "ventana principal, overlay, selector y teclado",
                 ["--ui-demo", appLockExe, Out("interfaz"), "3"]),
 
@@ -73,7 +73,21 @@ public static class FullRun
 
             new Probe("animaciones", "minimizar y restaurar se animan",
                 ["--ui-animation", appLockExe, Out("animaciones")]),
-        };
+        ];
+
+        // Running one probe on its own still has to go through here. The alternative - invoking it
+        // directly - means moving the user's configuration by hand first, and doing that by hand is
+        // exactly how it got deleted once.
+        if (only is not null)
+        {
+            probes = probes.Where(p => p.Name.Contains(only, StringComparison.OrdinalIgnoreCase)).ToArray();
+
+            if (probes.Length == 0)
+            {
+                Console.WriteLine($"  ABORT: ningún banco se llama '{only}'.");
+                return 2;
+            }
+        }
 
         Console.WriteLine();
         Console.WriteLine("  ╔══════════════════════════════════════════════════════════════════╗");
@@ -82,6 +96,10 @@ public static class FullRun
         Console.WriteLine($"  {probes.Length} bancos. Van a abrirse y cerrarse ventanas: no toque el ratón.");
 
         var backup = SetUserConfigurationAside();
+
+        // Either it was moved, or there was nothing there to move. Only now may anything be deleted.
+        _userDataIsSafelyAside = true;
+
         var results = new List<(string Name, string What, int Code, double Seconds)>();
 
         try
@@ -106,6 +124,7 @@ public static class FullRun
             QuitAnyAppLock();
             RemoveThrowawayConfiguration();
             RestoreUserConfiguration(backup);
+            _userDataIsSafelyAside = false;
         }
 
         return Report(results);
@@ -206,16 +225,16 @@ public static class FullRun
 
         QuitAnyAppLock();
 
-        var backup = AppPaths.DataDirectory + ".en-pruebas";
+        // A fresh name every run. The first version reused a fixed one and, if it already existed -
+        // which is what an interrupted run leaves behind - it returned that stale folder WITHOUT
+        // moving the live configuration aside. The restore then deleted the live configuration to
+        // put the stale one in its place. That destroyed a real user's PIN and application list,
+        // in code whose only job was to protect them. Never again: nothing here reuses, and nothing
+        // here deletes a directory it did not create.
+        var backup = $"{AppPaths.DataDirectory}.en-pruebas-{DateTime.Now:yyyyMMdd-HHmmss}";
 
         try
         {
-            if (Directory.Exists(backup))
-            {
-                Console.WriteLine($"  Ya había una copia en {backup}; se conserva y se usará al terminar.");
-                return backup;
-            }
-
             Directory.Move(AppPaths.DataDirectory, backup);
             Console.WriteLine($"  Su configuración está a salvo en {backup} y volverá al terminar.");
             return backup;
@@ -234,8 +253,15 @@ public static class FullRun
 
         try
         {
+            // Whatever a probe left behind is moved out of the way, not deleted. Deleting to make
+            // room is how the real configuration was lost once; if this ever runs against something
+            // unexpected, the worst outcome should be a stray folder, not a missing PIN.
             if (Directory.Exists(AppPaths.DataDirectory))
-                Directory.Delete(AppPaths.DataDirectory, recursive: true);
+            {
+                var throwaway = $"{AppPaths.DataDirectory}.de-pruebas-{DateTime.Now:yyyyMMdd-HHmmss}";
+                Directory.Move(AppPaths.DataDirectory, throwaway);
+                TryDeleteThrowaway(throwaway);
+            }
 
             Directory.Move(backup, AppPaths.DataDirectory);
             Console.WriteLine($"  Su configuración ha vuelto a {AppPaths.DataDirectory}.");
@@ -249,8 +275,37 @@ public static class FullRun
         }
     }
 
+    /// <summary>
+    /// Deletes a directory this runner itself created a moment ago, and only that. Kept separate
+    /// from the restore so that the dangerous verb never sits next to the user's data.
+    /// </summary>
+    private static void TryDeleteThrowaway(string path)
+    {
+        try
+        {
+            Directory.Delete(path, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.WriteLine($"  (quedó una carpeta de pruebas en {path}; se puede borrar a mano)");
+        }
+    }
+
+    /// <summary>
+    /// True once the user's own configuration is known to be somewhere else. Nothing deletes the
+    /// configuration directory until this says so - the guard exists because the alternative,
+    /// trusting the call order, already cost somebody their PIN once.
+    /// </summary>
+    private static bool _userDataIsSafelyAside;
+
     private static void RemoveThrowawayConfiguration()
     {
+        if (!_userDataIsSafelyAside)
+        {
+            Console.WriteLine("  (no se toca la configuración: no consta que la suya esté a salvo)");
+            return;
+        }
+
         try
         {
             if (Directory.Exists(AppPaths.DataDirectory))

@@ -5,6 +5,32 @@ Versionado [semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.0.7] — 2026-09-21
+
+### Añadido
+
+- **`CONTEXTO.md` en la raíz del repositorio.** Todo lo necesario para entender el proyecto y
+  seguir desarrollándolo, en un solo archivo: qué es y qué no es, el mapa del código, los
+  invariantes que no se pueden romper, por qué cada constante de tiempo vale lo que vale, los
+  cuatro objetos con nombre del sistema, cómo se prueba y qué sigue sin comprobar.
+
+  La documentación en `docs/` explica cada área por separado y el `README.md` habla a quien va a
+  *usar* AppLock. Faltaba lo de en medio: el punto de entrada para quien abra el repositorio y
+  tenga que tocar el código sin haberlo escrito. Varias decisiones raras del código —el hilo de
+  los atajos, los dos caminos que ocultan ventanas, los 25 segundos de margen al reabrir— sólo se
+  entienden con el fallo que las originó al lado, y eso hasta ahora vivía en la memoria de quien
+  las hizo.
+
+  Incluye también las tres reglas de los bancos de prueba y la regla de no tocar
+  `%LOCALAPPDATA%\AppLock` a mano, que están escritas donde están porque saltárselas ya costó la
+  configuración de un usuario real.
+
+### Cambiado
+
+- La documentación de despliegue y el `README.md` apuntan al instalador `AppLock-1.0.7-setup.exe`.
+
+---
+
 ## [1.0.6] — 2026-09-20
 
 ### Añadido

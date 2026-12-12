@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+
+      - name: Generate application icon
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path src/AppLock.App/Assets | Out-Null
+          ./build/make-icon.ps1 -OutputPath src/AppLock.App/Assets/applock.ico
+
+      - name: Build solution (Release)
+        run: dotnet build AppLock.sln -c Release
+
+      - name: Run automated test suite
+        run: dotnet run --project tests/AppLock.Tests/AppLock.Tests.csproj -c Release --no-build

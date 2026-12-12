@@ -16,13 +16,8 @@ src/AppLock.App/Assets/applock.ico
 Thumbs.db
 desktop.ini
 
-# graphify: el grafo es regenerable y pesa ~3 MB. GRAPH_REPORT.md si merece la pena versionarlo.
-graphify-out/cache/
-graphify-out/graph.json
-graphify-out/graph.html
-graphify-out/manifest.json
-graphify-out/cost.json
-graphify-out/.graphify_*
+# Local analysis / tooling artifacts
+graphify-out/
 
 # Capturas y salidas de los bancos de prueba de interfaz
 *.png

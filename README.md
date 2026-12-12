@@ -1,5 +1,20 @@
 # AppLock Desktop
 
+[![CI](https://github.com/Alexmex24K/applock-desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/Alexmex24K/applock-desktop/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![.NET 9](https://img.shields.io/badge/.NET-9.0-512BD4?logo=dotnet)
+![Dependencies](https://img.shields.io/badge/NuGet%20Dependencies-Zero-2ea44f)
+![Tests](https://img.shields.io/badge/Tests-92%20passed-2ea44f)
+![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0078D6?logo=windows)
+
+```mermaid
+flowchart LR
+    Tray["WPF UI & System Tray<br/>(AppLock.App)"] --> Core["Locking & PIN Engine<br/>(AppLock.Core · PBKDF2)"]
+    Core --> Win["Win32 Window Cloaking<br/>(ShowWindow / Alt+Tab / Tray)"]
+    Core --> Guard["Session & Power Guard<br/>(Lock / Sleep / Shutdown)"]
+```
+
+
 **Bloquea la vista y el uso de aplicaciones concretas de Windows, sin cerrarlas ni interrumpir lo
 que están haciendo.**
 
